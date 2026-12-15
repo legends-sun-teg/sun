@@ -1,0 +1,2720 @@
+1aul_Raw2Esrk2Axk2tKpXW9Y8dhOAYRP5Q0B8gv163Y<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Heritage Legends Tournament â€” Live</title>
+<style>
+  :root {
+    --green: #1e5b3a; --green-dark: #123c26; --gold: #c9a227;
+    --bg: #f5f5f0; --card: #ffffff; --border: #d8d8d0;
+    --text: #222; --muted: #777; --error: #b3261e; --ok: #1e5b3a;
+    --win: #e6f4ea; --lose: #fdecea;
+    /* Tie/Halve color â€” a clear yellow. It used to be a very pale cream
+       (#f5f0e0), which read as almost the same shade as an unscored hole's
+       plain grey (#eee) at a glance, especially in bright outdoor light â€”
+       Tom flagged this after the first real match-day test. Feeds every tied
+       indicator in the app (the 18-hole progress strip, the Halve pick
+       button, the tie badge on scorecards, the "halved" status badge), not
+       just the one Tom noticed, since they're all the same "this hole/match
+       is tied" signal and should look the same. */
+    --half: #ffd400;
+    /* Overwritten from Settings once loaded (see applyTeamColorVars) â€” these
+       defaults just match teamColors()'s own JS fallback, for the instant
+       before that runs. */
+    --team-a-color: #ADD8E6; --team-b-color: #F08080;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif; background: var(--bg); color: var(--text); }
+  header { background: var(--green); color: #fff; padding: 16px 20px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+  header h1 { margin: 0; font-size: 1.2rem; }
+  header .sub { font-size: 0.85rem; opacity: 0.85; }
+  nav { display: flex; gap: 4px; padding: 0 20px; background: var(--green-dark); flex-wrap: wrap; }
+  nav button { background: transparent; border: none; color: #fff; opacity: 0.75; padding: 12px 16px; cursor: pointer; font-size: 0.95rem; border-bottom: 3px solid transparent; }
+  nav button.active { opacity: 1; border-bottom-color: var(--gold); font-weight: 600; }
+  main { max-width: 1100px; margin: 0 auto; padding: 20px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 18px; margin-bottom: 18px; }
+  .card h2 { margin-top: 0; font-size: 1.05rem; color: var(--green-dark); }
+  select, input[type=number] { padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; font-size: 0.95rem; }
+  .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+  .status-line { font-size: 0.9rem; margin: 4px 0; }
+  .status-badge { display: inline-block; padding: 2px 10px; border-radius: 12px; font-size: 0.8rem; font-weight: 600; }
+  .status-badge.a { background: var(--win); color: #222; }
+  .status-badge.b { background: var(--lose); color: #222; }
+  .status-badge.half { background: var(--half); color: #7a5b00; }
+  .status-badge.pending { background: #eee; color: var(--muted); }
+  .save-indicator { font-size: 0.85rem; margin-left: 12px; }
+  .save-indicator.saving { color: var(--muted); }
+  .save-indicator.saved { color: var(--ok); }
+  .save-indicator.error { color: var(--error); }
+  #syncBanner { position: sticky; top: 0; z-index: 50; background: #fff3cd; color: #7a5b00; border-bottom: 2px solid #b8860b; padding: 8px 12px; font-size: 0.9rem; font-weight: 600; text-align: center; }
+  #syncBanner button { margin-left: 8px; padding: 3px 10px; font-size: 0.8rem; }
+  #testBanner { background: #b8860b; color: #fff; text-align: center; font-weight: 700; padding: 4px 10px; font-size: 0.8rem; letter-spacing: 0.5px; }
+  .sb-auto { font-size: 0.85rem; color: var(--muted); display: inline-flex; align-items: center; gap: 4px; }
+  /* ?display=1 â€” big clubhouse-screen scoreboard */
+  body.display-mode nav, body.display-mode #tab-scoring { display: none !important; }
+  body.display-mode main { zoom: 1.25; }
+  .hint { font-size: 0.8rem; color: var(--muted); }
+  .sc-intro-label { font-weight: 700; color: var(--green-dark); font-size: 0.95rem; margin: 10px 0 4px; width: 100%; }
+  /* The actual hole number/letter in "Your match is starting on Hole 14a" â€”
+     boxed and enlarged so it's the one thing that jumps out of that line,
+     since it's the answer to "which hole do I go stand on." */
+  .start-hole-badge { display: inline-block; font-size: 1.3rem; font-weight: 800; color: var(--green-dark); background: #e8f2ec; border: 1.5px solid var(--green); border-radius: 8px; padding: 2px 12px; margin-left: 4px; vertical-align: middle; }
+  [hidden] { display: none !important; }
+  button.primary { background: var(--green); color: #fff; border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-size: 0.88rem; font-weight: 600; }
+  button.secondary { background: #fff; color: var(--green); border: 1px solid var(--green); padding: 8px 14px; border-radius: 6px; cursor: pointer; font-size: 0.85rem; }
+  .view-toggle-btn { background: #fff; border: 1.5px solid var(--border); color: var(--green-dark); padding: 7px 16px; border-radius: 20px; cursor: pointer; font-size: 0.85rem; font-weight: 600; }
+  .view-toggle-btn.active { background: var(--green); color: #fff; border-color: var(--green); }
+  .hbh-nav { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; flex-wrap: wrap; }
+  .hbh-nav select { flex: 1; }
+  .hbh-nav button { padding: 10px 16px; font-size: 1.1rem; line-height: 1; border-radius: 8px; border: 1px solid var(--border); background: #fff; cursor: pointer; flex-shrink: 0; }
+  .hbh-nav button:disabled { opacity: 0.35; }
+  /* Rides on the same .wpick-row line as the win/tie/win buttons, as the
+     4th button â€” styled green so it stands out as the "commit" action. */
+  .hbh-save-next { flex: 1 1 140px; padding: 14px 6px; font-size: 0.9rem; font-weight: 700; line-height: 1.2; white-space: normal; border-radius: 8px; background: var(--green); color: #fff; border: none; cursor: pointer; }
+  /* Day 2 Individual Match Play (back 9) only: two matchup blocks (MP1, MP2)
+     render identically â€” neither's own button row carries the save button â€”
+     so both matchups look the same; this wraps the save button on its own
+     centered line below the second matchup instead. .hbh-save-next still
+     applies its usual styling, just not stretched to fill the row here. */
+  .hbh-save-standalone { display: flex; justify-content: center; margin-top: 12px; }
+  .hbh-save-standalone .hbh-save-next { flex: 0 1 auto; max-width: 320px; min-width: 220px; }
+  .hbh-seglabel { text-align: center; font-weight: 800; color: var(--green-dark); font-size: 1.08rem; margin: 6px 0 12px; padding: 8px 10px; background: #e8f2ec; border: 1px solid #cfe3d7; border-radius: 8px; }
+  /* 18-hole completion map above the pick buttons â€” click any dot to jump
+     there. A hole with no result yet is grey; once a winner (or Tie) is
+     picked, the dot's background switches to that team's color (or the tie
+     color) via an inline style set in JS â€” .hbh-progress-decided just sets
+     the text/border treatment on top of whatever color was applied inline.
+     Save status (entered-but-unconfirmed vs. confirmed-saved) is still shown,
+     via a dashed vs. solid border, since that's independent of who won. */
+  .hbh-progress-strip { display: flex; flex-wrap: wrap; gap: 3px; margin: 6px 0 10px; justify-content: center; }
+  .hbh-progress-dot { width: 22px; height: 22px; border-radius: 5px; display: flex; align-items: center; justify-content: center; font-size: 0.68rem; font-weight: 700; cursor: pointer; border: 1.5px solid transparent; transition: width 0.12s, height 0.12s, font-size 0.12s; }
+  .hbh-progress-empty { background: #eee; color: var(--muted); }
+  .hbh-progress-unsaved { background: #fff3cd; color: #8a6300; border-color: #f0d580; }
+  .hbh-progress-saved { background: var(--win); color: var(--green-dark); }
+  .hbh-progress-decided { color: #222; text-shadow: 0 1px 1px rgba(255,255,255,0.55); }
+  .hbh-progress-decided.hbh-progress-unsaved { border: 2px dashed #8a6300; }
+  .hbh-progress-decided.hbh-progress-saved { border: 1.5px solid rgba(0,0,0,0.25); }
+  /* Bigger, not just outlined, so the hole currently being entered pops out
+     of the row instead of just having a highlighted edge. */
+  .hbh-progress-current { width: 32px; height: 32px; font-size: 0.85rem; border-color: var(--green-dark); border-width: 2.5px; box-shadow: 0 0 0 2px var(--green-dark); z-index: 1; }
+  /* This match's own scorecard, mirrored onto the entry screen below the
+     pick buttons â€” same progression-strip look as Scoreboard â†’ All Match
+     Scorecards. */
+  .hbh-mirror-scorecard { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border); }
+  .hbh-mirror-title { font-weight: 600; color: var(--green-dark); margin-bottom: 6px; font-size: 0.95rem; }
+  .hbh-stroke-note { font-size: 0.75rem; color: var(--muted); margin-top: 2px; }
+  .hbh-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--gold); margin-left: 4px; }
+
+  /* ---- Leaderboard (Scoreboard tab) â€” modeled on a printed match-play
+     leaderboard: Points | pairing | Match | pairing | Points, winning side
+     highlighted, with each match's segment statuses stacked in the middle
+     column. ---- */
+  .lbx-wrap { overflow-x: auto; }
+  table.lbx-table { border-collapse: collapse; width: 100%; font-size: 0.85rem; }
+  table.lbx-table th, table.lbx-table td { padding: 8px 10px; text-align: center; vertical-align: top; border-bottom: 1px solid var(--border); }
+  tr.lbx-head th { background: var(--green-dark); color: #fff; font-weight: 700; border-bottom: none; }
+  tr.lbx-head th.lbx-pair-h { text-align: left; }
+  td.lbx-pair-h, td.lbx-pair { text-align: left; }
+  td.lbx-pts { width: 60px; vertical-align: top; font-variant-numeric: tabular-nums; }
+  .lbx-pts-seg { font-size: 0.78rem; font-weight: 400; margin: 2px 0; color: var(--muted); }
+  .lbx-pts-total { font-weight: 700; font-size: 1rem; margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--border); }
+  td.lbx-final-lead-a .lbx-pts-seg, td.lbx-final-lead-b .lbx-pts-seg { color: rgba(0, 0, 0, 0.6); }
+  td.lbx-final-lead-a .lbx-pts-total, td.lbx-final-lead-b .lbx-pts-total { border-top-color: rgba(0, 0, 0, 0.25); }
+  .lbx-names { font-weight: 600; color: var(--green-dark); }
+  .lbx-matchnum { font-size: 0.72rem; color: var(--muted); }
+  .lbx-match { min-width: 200px; }
+  .lbx-seg { font-size: 0.78rem; margin: 2px 0; text-align: left; }
+  .lbx-seg-label { color: var(--muted); }
+  .lbx-unset { text-align: center; color: var(--muted); font-style: italic; padding: 10px; }
+  /* Who's leading (or has won) a match is shown in THAT team's own color â€”
+     --team-a-color/--team-b-color are set from Settings once at load (see
+     applyTeamColorVars) â€” a light tint while still in progress, a solid
+     fill once the match is final. Not a fixed red/green for either side. */
+  td.lbx-lead-a { background: color-mix(in srgb, var(--team-a-color) 35%, white); }
+  td.lbx-lead-b { background: color-mix(in srgb, var(--team-b-color) 35%, white); }
+  td.lbx-final-lead-a { background: var(--team-a-color); color: #222; }
+  td.lbx-final-lead-b { background: var(--team-b-color); color: #222; }
+  td.lbx-final-lead-a .lbx-names, td.lbx-final-lead-b .lbx-names { color: #222; }
+  td.lbx-tied { background: #eee; }
+  tr.lbx-total td { font-weight: 700; background: var(--green-dark); color: #fff; border-bottom: none; }
+  tr.lbx-total td.lbx-pair-h { text-align: left; }
+  /* Two Day Total's per-format detail, tucked behind a single toggle below
+     the pooled-total table â€” see toggleTdtDetail/formatDetailTableHtml. */
+  .lbx-detail-toggle-row { text-align: center; margin: 14px 0 4px; }
+  .lbx-detail-section { margin-top: 14px; }
+  .lbx-detail-section:first-child { margin-top: 0; }
+
+  /* ---- Individual Results: one table per team, one row per player ---- */
+  .indiv-wrap { display: flex; gap: 20px; flex-wrap: wrap; align-items: flex-start; }
+  .indiv-table-wrap { flex: 1 1 360px; min-width: 320px; overflow-x: auto; }
+  table.indiv-table { border-collapse: collapse; width: 100%; font-size: 0.82rem; }
+  table.indiv-table th, table.indiv-table td { padding: 6px 8px; text-align: center; border-bottom: 1px solid var(--border); }
+  td.indiv-name { text-align: left; font-weight: 600; white-space: nowrap; }
+  /* Every player row the same height â€” a fixed row height (rather than
+     whatever each row's content happens to need) keeps the two team tables
+     lined up and stops a longer name from making one row taller. */
+  table.indiv-table tbody tr { height: 38px; }
+  table.indiv-table tbody td { vertical-align: middle; }
+  th.indiv-sortable { cursor: pointer; user-select: none; }
+  th.indiv-sortable:hover { text-decoration: underline; }
+  td.indiv-total, tr.indiv-col-row th:last-child { font-weight: 700; }
+  /* Background is set inline per table (see individualTableHtml) to that
+     team's own configured color, not a fixed color shared by both teams. */
+  tr.indiv-team-row th { color: #222; font-size: 1rem; text-align: left; padding: 8px 10px; border-bottom: none; }
+  tr.indiv-daygroup-row th { background: #eef4ee; color: var(--muted); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.02em; border-bottom: none; }
+  tr.indiv-total-row td { font-weight: 700; color: #222; border-bottom: none; }
+  tr.indiv-total-row td:first-child { text-align: left; }
+
+  /* ---- Match Scorecards: Progression (collapsed) ---- */
+  .sc-collapsed-match { border-bottom: 1px solid var(--border); padding: 12px 0; }
+  .sc-collapsed-match:last-child { border-bottom: none; }
+  .match-title { font-weight: 600; color: var(--green-dark); margin-bottom: 4px; }
+  .prog-row { margin: 10px 0; }
+  .prog-row-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 4px; flex-wrap: wrap; }
+  .prog-seg-label { font-size: 0.8rem; color: var(--muted); font-weight: 600; }
+  .prog-strip { display: flex; gap: 3px; overflow-x: auto; }
+  .prog-chip { position: relative; flex-shrink: 0; width: 40px; text-align: center; border-radius: 6px; padding: 3px 2px; font-size: 0.72rem; }
+  .prog-chip.prog-a { background: var(--win); color: #222; }
+  .prog-chip.prog-b { background: var(--lose); color: #222; }
+  .prog-chip.prog-half { background: var(--half); color: #7a5b00; }
+  .prog-chip.prog-pending { background: #eee; color: var(--muted); }
+  .prog-hole { font-size: 0.62rem; opacity: 0.7; }
+  .prog-label { font-weight: 700; }
+  /* Small badge marking a hole that was specifically tied â€” needed because a
+     halved hole doesn't move the cumulative margin shown by .prog-label, so
+     without this a tie can look identical to the hole before it. */
+  .prog-tie { position: absolute; top: -6px; right: -4px; width: 15px; height: 15px; border-radius: 50%; background: var(--half); color: #7a5b00; border: 1.5px solid #fff; font-size: 0.6rem; font-weight: 800; line-height: 12px; }
+
+  /* ---- Direct hole-winner entry (replaces old gross-score inputs) ---- */
+  .wpick-block { padding: 14px 4px; border-bottom: 1px solid var(--border); }
+  .wpick-block:last-of-type { border-bottom: none; }
+  .wpick-sides { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+  .wpick-side { font-weight: 600; flex: 1; }
+  .wpick-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  /* Team (A/B) pick buttons always show their team's own color as their
+     background (set inline per-button, since the color is per-tournament â€”
+     see winnerButtonsHtml), not just when picked, so the two sides are easy
+     to tell apart at a glance even before tapping anything. A picked button
+     is marked instead with a bold dark border plus a leading checkmark in
+     its own label text â€” a color change alone wouldn't show, since the
+     color's already there either way. */
+  .wpick-btn { flex: 1 1 90px; padding: 14px 6px; font-size: 1rem; font-weight: 700; border-radius: 8px; border: 1.5px solid var(--border); background: #fff; cursor: pointer; }
+  .wpick-btn.active { border: 3px solid #1a1a1a; }
+  .wpick-btn.active.wpick-half { background: var(--half); border-color: var(--gold); color: #7a5b00; }
+
+  /* ---- Concede-or-continue banner â€” shown the moment a segment becomes
+     mathematically decided with holes still left to play. ---- */
+  .concede-banner { background: #fff7e0; border: 1.5px solid var(--gold); border-radius: 10px; padding: 12px 14px; margin: 10px 0 14px; }
+  .concede-banner-title { font-weight: 700; color: #7a5b00; margin-bottom: 4px; }
+  .concede-banner-detail { font-size: 0.85rem; color: var(--muted); margin-bottom: 10px; }
+  .concede-banner-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .concede-btn { flex: 1 1 120px; padding: 12px 6px; font-size: 0.92rem; font-weight: 700; border-radius: 8px; border: none; cursor: pointer; }
+  .concede-yes { background: var(--green); color: #fff; }
+  .concede-no { background: #fff; color: var(--green-dark); border: 1.5px solid var(--green); }
+  /* Small badge marking a hole filled in by a concession rather than actually
+     played out â€” distinct from the tie badge above. */
+  .prog-conceded { position: absolute; top: -6px; right: -4px; width: 15px; height: 15px; border-radius: 50%; background: var(--muted); color: #fff; border: 1.5px solid #fff; font-size: 0.6rem; font-weight: 800; line-height: 12px; }
+  /* Shown once every segment of a match has no holes left blank â€” final
+     result plus a button to move on to the Scoreboard. Green (not the
+     concede banner's amber) since this is a completed, not a pending,
+     state. */
+  .final-results-banner { background: #e8f2ec; border: 2px solid var(--green); border-radius: 10px; padding: 14px; margin: 10px 0 14px; text-align: center; }
+  .final-results-title { font-weight: 800; color: var(--green-dark); font-size: 1.05rem; margin-bottom: 4px; }
+  .final-results-score { font-size: 1.15rem; font-weight: 700; color: var(--green-dark); margin-bottom: 12px; }
+  .final-results-banner .primary { width: 100%; padding: 14px 10px; font-size: 0.95rem; }
+  /* First-thing-you-see gate: are you keeping score, or just here to watch?
+     Covers the whole page (rather than living inside a tab) so it's the very
+     first thing anyone opening this link sees, before either tab is usable. */
+  .entry-gate { position: fixed; inset: 0; background: var(--bg); z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 20px; }
+  .entry-gate-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 26px 22px; max-width: 380px; width: 100%; text-align: center; box-shadow: 0 4px 24px rgba(0,0,0,0.12); }
+  .entry-gate-card h2 { margin: 0 0 4px; color: var(--green-dark); font-size: 1.15rem; }
+  .entry-gate-card .hint { font-size: 0.9rem; margin: 4px 0 18px; }
+  .entry-gate-choice { display: flex; flex-direction: column; gap: 10px; }
+  .entry-gate-choice button { padding: 14px 10px; font-size: 1rem; }
+  .entry-gate-pin .row { justify-content: center; margin-bottom: 8px; }
+  .entry-gate-pin input { font-size: 1.1rem; padding: 10px 12px; width: 130px; text-align: center; }
+  .entry-gate-linklike { background: none; border: none; color: var(--green); text-decoration: underline; cursor: pointer; font-size: 0.85rem; padding: 6px; margin-top: 6px; }
+</style>
+</head>
+<body>
+
+<!-- ENTRY GATE â€” shown first, before either tab, so every visitor says up
+     front whether they're keeping score (and gets routed straight to their
+     match by PIN) or just watching (and goes straight to the Scoreboard). -->
+<div id="entryGate" class="entry-gate">
+  <div class="entry-gate-card">
+    <h2>Heritage Legends Tournament</h2>
+    <div id="entryGateChoice">
+      <p class="hint">Are you keeping score for a match, or just checking the Scoreboard?</p>
+      <div class="entry-gate-choice">
+        <button type="button" class="primary" onclick="chooseScorekeeper()">I'm a Scorekeeper</button>
+        <button type="button" class="secondary" onclick="chooseViewer()">Just Viewing the Scoreboard</button>
+      </div>
+    </div>
+    <div id="entryGatePin" class="entry-gate-pin" hidden>
+      <p class="hint">Enter your match's Scorekeeper PIN.</p>
+      <div class="row">
+        <input type="text" inputmode="numeric" id="gatePinInput" placeholder="PIN" maxlength="8">
+        <button type="button" class="primary" onclick="submitGatePin()">Continue</button>
+      </div>
+      <div id="gatePinError" class="hint" style="color:var(--error); min-height:1.2em;"></div>
+      <button type="button" class="entry-gate-linklike" onclick="chooseViewer()">I don't have a PIN â€” just viewing</button>
+    </div>
+  </div>
+</div>
+
+<div id="testBanner" hidden>TEST SITE â€” practice data only</div>
+<div id="syncBanner" hidden></div>
+<header>
+  <div>
+    <h1 id="tournamentTitle">Heritage Legends Tournament</h1>
+    <div class="sub">Live Scoring &amp; Scoreboard</div>
+  </div>
+  <div class="sub" id="envBadge"></div>
+</header>
+<nav>
+  <button class="tab-btn active" data-tab="scoring">Live Scoring</button>
+  <button class="tab-btn" data-tab="scoreboard">Scoreboard</button>
+</nav>
+
+<main>
+
+  <!-- LIVE SCORING -->
+  <section id="tab-scoring" class="tab-panel">
+    <div class="card">
+      <h2>Enter Scores</h2>
+      <p class="sc-intro-label">1. Pick the day and your match from the drop-down window below.</p>
+      <div class="row">
+        <select id="scDay"><option value="1">Day 1</option><option value="2">Day 2</option></select>
+        <select id="scMatch"></select>
+        <span id="saveIndicator" class="save-indicator"></span>
+      </div>
+      <div class="row" id="scModeToggle" style="margin-top:4px;"></div>
+      <div id="scStatusLines"></div>
+      <div class="row" id="scViewToggle" style="margin-top:4px;"></div>
+      <div id="scGridWrap"></div>
+    </div>
+  </section>
+
+  <!-- SCOREBOARD -->
+  <section id="tab-scoreboard" class="tab-panel" hidden>
+    <div class="card">
+      <div class="row" id="sbYearRow" hidden style="align-items:center; gap:8px;">
+        <label for="sbYear" style="font-weight:600;">Tournament year:</label>
+        <select id="sbYear" onchange="onSbYearChange()"></select>
+      </div>
+      <div id="sbYearBanner" hidden style="background:#fbf3e4; border:1px solid var(--gold); border-radius:8px; padding:8px 12px; margin:8px 0; font-weight:600;"></div>
+      <div class="row" id="sbViewToggle">
+        <button type="button" class="view-toggle-btn active" data-sbview="leaderboard" onclick="setSbView('leaderboard')">Leaderboard</button>
+        <button type="button" class="view-toggle-btn" data-sbview="scorecards" onclick="setSbView('scorecards')">All Match Scorecards</button>
+        <button type="button" class="view-toggle-btn" data-sbview="individual" onclick="setSbView('individual')">Individual Results</button>
+      </div>
+      <div class="row" style="justify-content:space-between;">
+        <select id="sbDay"></select>
+        <label class="sb-auto"><input type="checkbox" id="sbAuto" onchange="onSbAutoChange()"> Auto-refresh (30s)</label>
+        <button class="secondary" onclick="loadScoreboard()">Update</button>
+      </div>
+
+      <div id="sbLeaderboard"></div>
+
+      <div id="sbScorecards" hidden>
+        <div id="sbScorecardsBody"></div>
+      </div>
+
+      <div id="sbIndividual" hidden></div>
+    </div>
+  </section>
+
+</main>
+
+<script>
+// ====================== CONFIG ======================
+// Every copy of SUN uses these same page files. Each page finds its own
+// backend from its web address, so nobody edits this block when copying the
+// pages to another site (for example Tommy Gurganus's standby SUN).
+//   BACKENDS: one set of Apps Script web apps (TEST + LIVE) per copy of SUN.
+//   SITES:    which web address (host name) uses which set. An address that
+//             is not listed uses 'heritage', the original SUN backends.
+// TEST vs LIVE is picked as before: ?env=test or ?env=live in the address
+// wins, otherwise "test" anywhere in the address means TEST.
+const BACKENDS = {
+  heritage: {   // Original SUN (theheritagelegends Google account)
+    test: { backendUrl: 'https://script.google.com/macros/s/AKfycbzTyDa25NoGyjcB7-3SIr8jnNCgBmzerlqZuNX5jWRZwLcoySdJxKsFURZFjJSjMzQq/exec', key: '&wW3d@j>3Â£56' },
+    live: { backendUrl: 'https://script.google.com/macros/s/AKfycbwoTlfNNHC9D-ulRs-Z77inQ3ItiBLDpYi2HE6RSBMsiqp6FwYevxQyqne1FXoi91-R-g/exec', key: '&wW3d@j>3Â£56' },
+  },
+  // ===== STANDBY SUN (Tommy Gurganus's own accounts) =====
+  // Paste his two web app URLs (Deploy > Manage deployments > Web app URL)
+  // in place of PASTE_..., keeping the quotes. Keep the key unless his
+  // Script Properties use a different SECRET_KEY. Until a URL is pasted, his
+  // site falls back to the original backend above for that environment.
+  standby: {
+    test: { backendUrl: '1aul_Raw2Esrk2Axk2tKpXW9Y8dhOAYRP5Q0B8gv163Y', key: '&wW3d@j>3Â£56' },
+    live: { backendUrl: 'PASTE_STANDBY_LIVE_URL', key: '&wW3d@j>3Â£56' },
+  },
+};
+const SITES = [
+  { host: 'heritagelegendsgolf.github.io', backends: 'heritage' },
+  // ===== STANDBY SUN site: replace legends-sun-teg with his GitHub
+  // account or organization name, e.g. 'tommyg.github.io' (lower case). =====
+  { host: 'legends-sun-teg.github.io', backends: 'standby' },
+];
+const SITE = SITES.find((s) => s.host === String(location.hostname || '').toLowerCase()) || { backends: 'heritage' };
+const CONFIG = {};
+['test', 'live'].forEach((e) => {
+  const c = (BACKENDS[SITE.backends] || {})[e];
+  CONFIG[e] = (c && c.backendUrl && !c.backendUrl.startsWith('PASTE_')) ? c : BACKENDS.heritage[e];
+});
+// ' STANDBY' in the footer when this page is talking to a standby backend.
+function backendTag() { return CFG !== BACKENDS.heritage[ENV] ? ' ' + String(SITE.backends).toUpperCase() : ''; }
+const envParam = new URLSearchParams(location.search).get('env');
+const ENV = (envParam === 'test' || envParam === 'live') ? envParam : (location.href.toLowerCase().includes('test') ? 'test' : 'live');
+const CFG = CONFIG[ENV];
+// Regenerate this from the admin page's "Copy Tournament Snapshot" button
+// (Settings tab) before match day, and paste the whole block â€” start marker,
+// the const, and end marker â€” over this one, in BOTH this file and
+// index.html. It's exactly the shape apiGet('getBootData') returns. Once
+// pairings/rosters/PINs are finalized, this lets a phone's very first login
+// paint instantly from data already sitting in the page instead of waiting
+// on Google â€” the biggest help right at the moment everyone opens the app
+// at once. It only covers settings/roster/pairings/PINs, never live scores,
+// so nothing about mid-round play depends on it, and an out-of-date
+// snapshot isn't harmful â€” see applySharedSnapshot_/loadShared below, the
+// real fetch that runs alongside it always wins moments later regardless.
+// An empty object here is completely fine (everyone's first load just falls
+// back to fetching live, exactly as it did before this existed).
+// ===== SNAPSHOT START =====
+const EMBEDDED_SNAPSHOT = {
+  "settings": {
+    "TournamentName": "2026 Heritage Legends Tournament",
+    "Day1Date": "2026-09-30",
+    "Day2Date": "2026-10-01",
+    "TeamAName": "CanesIn6",
+    "TeamACaptain": "Kevin Kusilek",
+    "TeamBName": "Birdie Boys",
+    "TeamBCaptain": "Winston Shade",
+    "Day1Locked": "TRUE",
+    "Day2Locked": false,
+    "SuspendScorePins": "FALSE",
+    "TeamAColor": "#add8e6",
+    "TeamBColor": "#bf5700",
+    "ConcedeEnabled": "FALSE"
+  },
+  "roster": [
+    {
+      "PlayerID": 1,
+      "Name": "Alston, Rufus",
+      "Team": "A",
+      "HandicapIndex": 24.1,
+      "Tee": "Red",
+      "Active": "true",
+      "Scorekeeper": ""
+    },
+    {
+      "PlayerID": 2,
+      "Name": "Anderson, Mike",
+      "Team": "NOT_PLAYING",
+      "HandicapIndex": "",
+      "Tee": "",
+      "Active": "true",
+      "Scorekeeper": ""
+    },
+    {
+      "PlayerID": 3,
+      "Name": "Bacca, Tom",
+      "Team": "B",
+      "HandicapIndex": 14.2,
+      "Tee": "Red",
+      "Active": "true",
+      "Scorekeeper": "true"
+    },
+    {
+      "PlayerID": 4,
+      "Name": "Buchanan, Buck",
+      "Team": "A",
+      "HandicapIndex": 20.9,
+      "Tee": "Red",
+      "Active": "true",
+      "Scorekeeper": "true"
+    },
+    {
+      "PlayerID": 5,
+      "Name": "Cobb, Randy",
+      "Team": "A",
+      "HandicapIndex": 14.2,
+      "Tee": "Red",
+      "Active": "true",
+      "Scorekeeper": ""
+    },
+    {
+      "PlayerID": 6,
+      "Name": "Colt, Dave",
+      "Team": "B",
+      "HandicapIndex": 9.9,
+      "Tee": "Gold",
+      "Active": "true",
+      "Scorekeeper": "true"
+    },
+    {
+      "PlayerID": 7,
+      "Name": "Davis, Jay",
+      "Team": "B",
+      "HandicapIndex": 24,
+      "Tee": "Gold",
+      "Active": "true",
+      "Scorekeeper": ""
+    },
+    {
+      "PlayerID": 8,
+      "Name": "Davis, Larry",
+      "Team": "B",
+      "HandicapIndex": 16.1,
+      "Tee": "Red",
+      "Active": "true",
+      "Scorekeeper": "true"
+    },
+    {
+      "PlayerID": 9,
+      "Name": "DeLisle, Jeffrey",
+      "Team": "NOT_PLAYING",
+      "HandicapIndex": "",
+      "Tee": "",
+      "Active": "true",
+      "Scorekeeper": ""
+    },
+    {
+      "PlayerID": 10,
+      "Name": "Dillon, Eric",
+      "Team": "B",
+      "HandicapIndex": 11.8,
+      "Tee": "Gold",
+      "Active": "true",
+      "Scorekeeper": "true"
+    },
+    {
+      "PlayerID": 11,
+      "Name": "Dunbar, Bob",
+      "Team": "NOT_PLAYING",
+      "HandicapIndex": "",
+      "Tee": "",
+      "Active": "true",
+      "Scorekeeper": ""
+    },
+    {
+      "PlayerID": 12,
+      "Name": "Eiloo, Gary",
+      "Team": "B",
+      "HandicapIndex": 21.9,
+      "Tee": "Red",
+      "Active": "true",
+      "Scorekeeper": ""
+    },
+    {
+      "PlayerID": 13,
+      "Name": "Grosso, Bob",
+      "Team": "NOT_PLAYING",
+      "HandicapIndex": "",
+      "Tee": "",
+      "Active": "true",
+      "Scorekeeper": ""
+    },
+    {
+      "PlayerID": 14,
+      "Name": "Gurganus, Tommy",
+      "Team": "A",
+      "HandicapIndex": 19.8,
+      "Tee": "Red",
+      "Active": "true",
+      "Scorekeeper": "true"
+    },
+    {
+      "PlayerID": 15,
+      "Name": "Haines, Dan",
+      "Team": "A",
+      "HandicapIndex": 16,
+      "Tee": "Gold",
+      "Active": "true",
+      "Scorekeeper": ""
+    },
+    {
+      "PlayerID": 16,
+      "Name": "Harris, John",
+      "Team": "NOT_PLAYING",
+      "HandicapIndex": "",
+      "Tee": "",
+      "Active": "true",
+      "Scorekeeper": ""
+    },
+    {
+      "PlayerID": 17,
+      "Name": "Haskell, Ralf",
+      "Team": "A",
+      "HandicapIndex": 20.4,
+      "Tee": "Red",
+      "Active": "true",
+      "Scorekeeper": ""
+    },
+    {
+      "PlayerID": 18,
+      "Name": "Hood, Chuck",
+      "Team": "A",
+      "HandicapIndex": 24.2,
+      "Tee": "Red",
+      "Active": "true",
+      "Scorekeeper": ""
+    },
+    {
+      "PlayerID": 19,
+      "Name": "Hope, Bob",
+      "Team": "NOT_PLAYING",
+      "HandicapIndex": "",
+      "Tee": "",
+      "Active": "true",
+      "Scorekeeper": ""
+    },
+    {
+      "PlayerID": 20,
+      "Name": "Houseworth, Chuck",
+      "Team": "NOT_PLAYING",
+      "HandicapIndex": "",
+      "Tee": "",
+      "Active": "true",
+      "Scorekeeper": ""
+    },
+    {
+      "PlayerID": 21,
+      "Name": "Kalloway, Ken",
+      "Team": "NOT_PLAYING",
+      "HandicapIndex": "",
+      "Tee": "",
+      "Active": "true",
+      "Scorekeeper": ""
+    },
+    {
+      "PlayerID": 22,
+      "Name": "Kimball, Charles",
+      "Team": "A",
+      "HandicapIndex": 16.1,
+      "Tee": "Red",
+      "Active": "true",
+      "Scorekeeper": "true"
+    },
+    {
+      "PlayerID": 23,
+      "Name": "Kloepfer, Bill",
+      "Team": "NOT_PLAYING",
+      "HandicapIndex": "",
+      "Tee": "",
+      "Active": "true",
+      "Scorekeeper": ""
+    },
+    {
+      "PlayerID": 24,
+      "Name": "Kusilek, Kevin",
+      "Team": "A",
+      "HandicapIndex": 8.7,
+      "Tee": "Gold",
+      "Active": "true",
+      "Scorekeeper": "true"
+    },
+    {
+      "PlayerID": 25,
+      "Name": "Landry, Paul",
+      "Team": "A",
+      "HandicapIndex": 19.8,
+      "Tee": "Red",
+      "Active": "true",
+      "Scorekeeper": ""
+    },
+    {
+      "PlayerID": 26,
+      "Name": "Latus, Stephen",
+      "Team": "NOT_PLAYING",
+      "HandicapIndex": "",
+      "Tee": "",
+      "Active": "true",
+      "Scorekeeper": ""
+    },
+    {
+      "PlayerID": 27,
+      "Name": "Lionelli, Tom",
+      "Team": "A",
+      "HandicapIndex": 9,
+      "Tee": "Gold",
+      "Active": "true",
+      "Scorekeeper": "true"
+    },
+    {
+      "PlayerID": 28,
+      "Name": "Luksis, Duke",
+      "Team": "B",
+      "HandicapIndex": 11.9,
+      "Tee": "Gold",
+      "Active": "true",
+      "Scorekeeper": "true"
+    },
+    {
+      "PlayerID": 29,
+      "Name": "McCulloch, Wayne",
+      "Team": "B",
+      "HandicapIndex": 12.5,
+      "Tee": "Red",
+      "Active": "true",
+      "Scorekeeper": ""
+    },
+    {
+      "PlayerID": 30,
+      "Name": "McEver, John",
+      "Team": "A",
+      "HandicapIndex": 29.5,
+      "Tee": "Red",
+      "Active": "true",
+      "Scorekeeper": ""
+    },
+    {
+      "PlayerID": 31,
+      "Name": "McFarland, Don",
+      "Team": "NOT_PLAYING",
+      "HandicapIndex": "",
+      "Tee": "",
+      "Active": "true",
+      "Scorekeeper": ""
+    },
+    {
+      "PlayerID": 32,
+      "Name": "McGuffin, Gary",
+      "Team": "A",
+      "HandicapIndex": 13.4,
+      "Tee": "Gold",
+      "Active": "true",
+      "Scorekeeper": ""
+    },
+    {
+      "PlayerID": 33,
+      "Name": "Moreland, Greg",
+      "Team": "B",
+      "HandicapIndex": "13.1",
+      "Tee": "Gold",
+      "Active": "true",
+      "Scorekeeper": "true"
+    },
+    {
+      "PlayerID": 34,
+      "Name": "Nelson, Ellis",
+      "Team": "NOT_PLAYING",
+      "HandicapIndex": 15.9,
+      "Tee": "Gold",
+      "Active": "true",
+      "Scorekeeper": ""
+    },
+    {
+      "PlayerID": 35,
+      "Name": "Neumann, Pete",
+      "Team": "NOT_PLAYING",
+      "HandicapIndex": "",
+      "Tee": "",
+      "Active": "true",
+      "Scorekeeper": ""
+    },
+    {
+      "PlayerID": 36,
+      "Name": "Owens, Bill",
+      "Team": "A",
+      "HandicapIndex": 21.4,
+      "Tee": "Gold",
+      "Active": "true",
+      "Scorekeeper": "true"
+    },
+    {
+      "PlayerID": 37,
+      "Name": "Peverill, Lou",
+      "Team": "NOT_PLAYING",
+      "HandicapIndex": "",
+      "Tee": "",
+      "Active": "true",
+      "Scorekeeper": ""
+    },
+    {
+      "PlayerID": 38,
+      "Name": "Primm, Kirby",
+      "Team": "A",
+      "HandicapIndex": 11.1,
+      "Tee": "Gold",
+      "Active": "true",
+      "Scorekeeper": ""
+    },
+    {
+      "PlayerID": 39,
+      "Name": "Recchia, John",
+      "Team": "B",
+      "HandicapIndex": 12.9,
+      "Tee": "Gold",
+      "Active": "true",
+      "Scorekeeper": "true"
+    },
+    {
+      "PlayerID": 40,
+      "Name": "Rich, Ron",
+      "Team": "B",
+      "HandicapIndex": 25.4,
+      "Tee": "Red",
+      "Active": "true",
+      "Scorekeeper": "true"
+    },
+    {
+      "PlayerID": 41,
+      "Name": "Roane, Michael",
+      "Team": "B",
+      "HandicapIndex": 14.4,
+      "Tee": "Gold",
+      "Active": "true",
+      "Scorekeeper": "true"
+    },
+    {
+      "PlayerID": 42,
+      "Name": "Rogers, Henry",
+      "Team": "B",
+      "HandicapIndex": 20.1,
+      "Tee": "Red",
+      "Active": "true",
+      "Scorekeeper": ""
+    },
+    {
+      "PlayerID": 43,
+      "Name": "Rowinski, Al",
+      "Team": "NOT_PLAYING",
+      "HandicapIndex": "",
+      "Tee": "",
+      "Active": "true",
+      "Scorekeeper": ""
+    },
+    {
+      "PlayerID": 44,
+      "Name": "Salisbury, Jim",
+      "Team": "B",
+      "HandicapIndex": 22.4,
+      "Tee": "Red",
+      "Active": "true",
+      "Scorekeeper": ""
+    },
+    {
+      "PlayerID": 45,
+      "Name": "Schipani, Ray",
+      "Team": "B",
+      "HandicapIndex": 25.2,
+      "Tee": "Red",
+      "Active": "true",
+      "Scorekeeper": "true"
+    },
+    {
+      "PlayerID": 46,
+      "Name": "Shade, Winston",
+      "Team": "B",
+      "HandicapIndex": 7.3,
+      "Tee": "Gold",
+      "Active": "true",
+      "Scorekeeper": "true"
+    },
+    {
+      "PlayerID": 47,
+      "Name": "Simpson, Dave",
+      "Team": "NOT_PLAYING",
+      "HandicapIndex": "",
+      "Tee": "",
+      "Active": "true",
+      "Scorekeeper": ""
+    },
+    {
+      "PlayerID": 48,
+      "Name": "Smith, Braxton",
+      "Team": "NOT_PLAYING",
+      "HandicapIndex": "",
+      "Tee": "",
+      "Active": "true",
+      "Scorekeeper": ""
+    },
+    {
+      "PlayerID": 49,
+      "Name": "Stewart, Jeff",
+      "Team": "A",
+      "HandicapIndex": 15.8,
+      "Tee": "Gold",
+      "Active": "true",
+      "Scorekeeper": "true"
+    },
+    {
+      "PlayerID": 50,
+      "Name": "Striegel, Scott",
+      "Team": "NOT_PLAYING",
+      "HandicapIndex": "",
+      "Tee": "",
+      "Active": "true",
+      "Scorekeeper": ""
+    },
+    {
+      "PlayerID": 51,
+      "Name": "Sullivan, Tom",
+      "Team": "NOT_PLAYING",
+      "HandicapIndex": "",
+      "Tee": "",
+      "Active": "true",
+      "Scorekeeper": ""
+    },
+    {
+      "PlayerID": 52,
+      "Name": "Swinson, Stan",
+      "Team": "A",
+      "HandicapIndex": 24,
+      "Tee": "Gold",
+      "Active": "true",
+      "Scorekeeper": ""
+    },
+    {
+      "PlayerID": 53,
+      "Name": "Taylor, Percy",
+      "Team": "ON_STANDBY",
+      "HandicapIndex": 8.4,
+      "Tee": "Red",
+      "Active": "true",
+      "Scorekeeper": ""
+    },
+    {
+      "PlayerID": 54,
+      "Name": "Truszkowski, Mark",
+      "Team": "A",
+      "HandicapIndex": 18.6,
+      "Tee": "Red",
+      "Active": "true",
+      "Scorekeeper": "true"
+    },
+    {
+      "PlayerID": 55,
+      "Name": "Upfield, Mike",
+      "Team": "B",
+      "HandicapIndex": 21.4,
+      "Tee": "Red",
+      "Active": "true",
+      "Scorekeeper": ""
+    },
+    {
+      "PlayerID": 56,
+      "Name": "Urban, Irwin",
+      "Team": "NOT_PLAYING",
+      "HandicapIndex": "",
+      "Tee": "",
+      "Active": "true",
+      "Scorekeeper": ""
+    },
+    {
+      "PlayerID": 57,
+      "Name": "Visser, John",
+      "Team": "NOT_PLAYING",
+      "HandicapIndex": "",
+      "Tee": "",
+      "Active": "true",
+      "Scorekeeper": ""
+    },
+    {
+      "PlayerID": 58,
+      "Name": "Webster, Wayne",
+      "Team": "NOT_PLAYING",
+      "HandicapIndex": "",
+      "Tee": "",
+      "Active": "true",
+      "Scorekeeper": ""
+    },
+    {
+      "PlayerID": 59,
+      "Name": "Woloski, John",
+      "Team": "NOT_PLAYING",
+      "HandicapIndex": "",
+      "Tee": "",
+      "Active": "true",
+      "Scorekeeper": ""
+    },
+    {
+      "PlayerID": 60,
+      "Name": "Woodard, Jim",
+      "Team": "B",
+      "HandicapIndex": 30.1,
+      "Tee": "Red",
+      "Active": "true",
+      "Scorekeeper": ""
+    }
+  ],
+  "holeHandicaps": [
+    {
+      "Hole": 1,
+      "StrokeIndex": 15,
+      "Par": 5
+    },
+    {
+      "Hole": 2,
+      "StrokeIndex": 1,
+      "Par": 4
+    },
+    {
+      "Hole": 3,
+      "StrokeIndex": 13,
+      "Par": 4
+    },
+    {
+      "Hole": 4,
+      "StrokeIndex": 3,
+      "Par": 4
+    },
+    {
+      "Hole": 5,
+      "StrokeIndex": 9,
+      "Par": 3
+    },
+    {
+      "Hole": 6,
+      "StrokeIndex": 11,
+      "Par": 5
+    },
+    {
+      "Hole": 7,
+      "StrokeIndex": 5,
+      "Par": 4
+    },
+    {
+      "Hole": 8,
+      "StrokeIndex": 17,
+      "Par": 3
+    },
+    {
+      "Hole": 9,
+      "StrokeIndex": 7,
+      "Par": 4
+    },
+    {
+      "Hole": 10,
+      "StrokeIndex": 4,
+      "Par": 4
+    },
+    {
+      "Hole": 11,
+      "StrokeIndex": 14,
+      "Par": 4
+    },
+    {
+      "Hole": 12,
+      "StrokeIndex": 16,
+      "Par": 3
+    },
+    {
+      "Hole": 13,
+      "StrokeIndex": 8,
+      "Par": 4
+    },
+    {
+      "Hole": 14,
+      "StrokeIndex": 6,
+      "Par": 5
+    },
+    {
+      "Hole": 15,
+      "StrokeIndex": 2,
+      "Par": 4
+    },
+    {
+      "Hole": 16,
+      "StrokeIndex": 12,
+      "Par": 4
+    },
+    {
+      "Hole": 17,
+      "StrokeIndex": 18,
+      "Par": 3
+    },
+    {
+      "Hole": 18,
+      "StrokeIndex": 10,
+      "Par": 5
+    }
+  ],
+  "holeHandicapsRed": [
+    {
+      "Hole": 1,
+      "StrokeIndex": 7
+    },
+    {
+      "Hole": 2,
+      "StrokeIndex": 17
+    },
+    {
+      "Hole": 3,
+      "StrokeIndex": 13
+    },
+    {
+      "Hole": 4,
+      "StrokeIndex": 3
+    },
+    {
+      "Hole": 5,
+      "StrokeIndex": 9
+    },
+    {
+      "Hole": 6,
+      "StrokeIndex": 1
+    },
+    {
+      "Hole": 7,
+      "StrokeIndex": 5
+    },
+    {
+      "Hole": 8,
+      "StrokeIndex": 15
+    },
+    {
+      "Hole": 9,
+      "StrokeIndex": 11
+    },
+    {
+      "Hole": 10,
+      "StrokeIndex": 8
+    },
+    {
+      "Hole": 11,
+      "StrokeIndex": 10
+    },
+    {
+      "Hole": 12,
+      "StrokeIndex": 16
+    },
+    {
+      "Hole": 13,
+      "StrokeIndex": 2
+    },
+    {
+      "Hole": 14,
+      "StrokeIndex": 4
+    },
+    {
+      "Hole": 15,
+      "StrokeIndex": 6
+    },
+    {
+      "Hole": 16,
+      "StrokeIndex": 14
+    },
+    {
+      "Hole": 17,
+      "StrokeIndex": 18
+    },
+    {
+      "Hole": 18,
+      "StrokeIndex": 12
+    }
+  ],
+  "pairings1": [
+    {
+      "MatchNum": 1,
+      "TeamA_P1": "Kusilek, Kevin",
+      "TeamA_P2": "Cobb, Randy",
+      "TeamB_P1": "Colt, Dave",
+      "TeamB_P2": "McCulloch, Wayne",
+      "StartHole": "1A"
+    },
+    {
+      "MatchNum": 2,
+      "TeamA_P1": "Lionelli, Tom",
+      "TeamA_P2": "Primm, Kirby",
+      "TeamB_P1": "Shade, Winston",
+      "TeamB_P2": "Luksis, Duke",
+      "StartHole": "1B"
+    },
+    {
+      "MatchNum": 3,
+      "TeamA_P1": "Stewart, Jeff",
+      "TeamA_P2": "Haines, Dan",
+      "TeamB_P1": "Recchia, John",
+      "TeamB_P2": "Dillon, Eric",
+      "StartHole": "14"
+    },
+    {
+      "MatchNum": 4,
+      "TeamA_P1": "McGuffin, Gary",
+      "TeamA_P2": "Truszkowski, Mark",
+      "TeamB_P1": "Bacca, Tom",
+      "TeamB_P2": "Davis, Jay",
+      "StartHole": "15A"
+    },
+    {
+      "MatchNum": 5,
+      "TeamA_P1": "Kimball, Charles",
+      "TeamA_P2": "Buchanan, Buck",
+      "TeamB_P1": "Salisbury, Jim",
+      "TeamB_P2": "Upfield, Mike",
+      "StartHole": "15B"
+    },
+    {
+      "MatchNum": 6,
+      "TeamA_P1": "Gurganus, Tommy",
+      "TeamA_P2": "Swinson, Stan",
+      "TeamB_P1": "Rogers, Henry",
+      "TeamB_P2": "Roane, Michael",
+      "StartHole": "16"
+    },
+    {
+      "MatchNum": 7,
+      "TeamA_P1": "Haskell, Ralf",
+      "TeamA_P2": "Owens, Bill",
+      "TeamB_P1": "Schipani, Ray",
+      "TeamB_P2": "Rich, Ron",
+      "StartHole": "17A"
+    },
+    {
+      "MatchNum": 8,
+      "TeamA_P1": "Landry, Paul",
+      "TeamA_P2": "McEver, John",
+      "TeamB_P1": "Eiloo, Gary",
+      "TeamB_P2": "Davis, Larry",
+      "StartHole": "17B"
+    },
+    {
+      "MatchNum": 9,
+      "TeamA_P1": "Alston, Rufus",
+      "TeamA_P2": "Hood, Chuck",
+      "TeamB_P1": "Moreland, Greg",
+      "TeamB_P2": "Woodard, Jim",
+      "StartHole": "18"
+    }
+  ],
+  "pairings2": [
+    {
+      "MatchNum": 1,
+      "TeamA_P1": "Lionelli, Tom",
+      "TeamA_P2": "Kusilek, Kevin",
+      "TeamB_P1": "Colt, Dave",
+      "TeamB_P2": "Shade, Winston",
+      "MP1_TeamA": "Lionelli, Tom",
+      "MP1_TeamB": "Colt, Dave",
+      "MP2_TeamA": "Kusilek, Kevin",
+      "MP2_TeamB": "Shade, Winston",
+      "MPSwapped": "",
+      "StartHole": "1A"
+    },
+    {
+      "MatchNum": 2,
+      "TeamA_P1": "Kimball, Charles",
+      "TeamA_P2": "Primm, Kirby",
+      "TeamB_P1": "McCulloch, Wayne",
+      "TeamB_P2": "Luksis, Duke",
+      "MP1_TeamA": "Kimball, Charles",
+      "MP1_TeamB": "McCulloch, Wayne",
+      "MP2_TeamA": "Primm, Kirby",
+      "MP2_TeamB": "Luksis, Duke",
+      "MPSwapped": "",
+      "StartHole": "1B"
+    },
+    {
+      "MatchNum": 3,
+      "TeamA_P1": "Stewart, Jeff",
+      "TeamA_P2": "Owens, Bill",
+      "TeamB_P1": "Recchia, John",
+      "TeamB_P2": "Roane, Michael",
+      "MP1_TeamA": "Stewart, Jeff",
+      "MP1_TeamB": "Recchia, John",
+      "MP2_TeamA": "Owens, Bill",
+      "MP2_TeamB": "Roane, Michael",
+      "MPSwapped": "",
+      "StartHole": "14"
+    },
+    {
+      "MatchNum": 4,
+      "TeamA_P1": "Cobb, Randy",
+      "TeamA_P2": "Haines, Dan",
+      "TeamB_P1": "Bacca, Tom",
+      "TeamB_P2": "Dillon, Eric",
+      "MP1_TeamA": "Cobb, Randy",
+      "MP1_TeamB": "Bacca, Tom",
+      "MP2_TeamA": "Haines, Dan",
+      "MP2_TeamB": "Dillon, Eric",
+      "MPSwapped": "",
+      "StartHole": "15A"
+    },
+    {
+      "MatchNum": 5,
+      "TeamA_P1": "Truszkowski, Mark",
+      "TeamA_P2": "McGuffin, Gary",
+      "TeamB_P1": "Salisbury, Jim",
+      "TeamB_P2": "Davis, Jay",
+      "MP1_TeamA": "Truszkowski, Mark",
+      "MP1_TeamB": "Salisbury, Jim",
+      "MP2_TeamA": "McGuffin, Gary",
+      "MP2_TeamB": "Davis, Jay",
+      "MPSwapped": "",
+      "StartHole": "15B"
+    },
+    {
+      "MatchNum": 6,
+      "TeamA_P1": "Haskell, Ralf",
+      "TeamA_P2": "Alston, Rufus",
+      "TeamB_P1": "Rogers, Henry",
+      "TeamB_P2": "Rich, Ron",
+      "MP1_TeamA": "Haskell, Ralf",
+      "MP1_TeamB": "Rogers, Henry",
+      "MP2_TeamA": "Alston, Rufus",
+      "MP2_TeamB": "Rich, Ron",
+      "MPSwapped": "",
+      "StartHole": "16"
+    },
+    {
+      "MatchNum": 7,
+      "TeamA_P1": "Hood, Chuck",
+      "TeamA_P2": "Landry, Paul",
+      "TeamB_P1": "Schipani, Ray",
+      "TeamB_P2": "Upfield, Mike",
+      "MP1_TeamA": "Hood, Chuck",
+      "MP1_TeamB": "Schipani, Ray",
+      "MP2_TeamA": "Landry, Paul",
+      "MP2_TeamB": "Upfield, Mike",
+      "MPSwapped": "",
+      "StartHole": "17A"
+    },
+    {
+      "MatchNum": 8,
+      "TeamA_P1": "Gurganus, Tommy",
+      "TeamA_P2": "McEver, John",
+      "TeamB_P1": "Eiloo, Gary",
+      "TeamB_P2": "Woodard, Jim",
+      "MP1_TeamA": "Gurganus, Tommy",
+      "MP1_TeamB": "Eiloo, Gary",
+      "MP2_TeamA": "McEver, John",
+      "MP2_TeamB": "Woodard, Jim",
+      "MPSwapped": "",
+      "StartHole": "17B"
+    },
+    {
+      "MatchNum": 9,
+      "TeamA_P1": "Swinson, Stan",
+      "TeamA_P2": "Buchanan, Buck",
+      "TeamB_P1": "Moreland, Greg",
+      "TeamB_P2": "Davis, Larry",
+      "MP1_TeamA": "Swinson, Stan",
+      "MP1_TeamB": "Moreland, Greg",
+      "MP2_TeamA": "Buchanan, Buck",
+      "MP2_TeamB": "Davis, Larry",
+      "MPSwapped": "",
+      "StartHole": "18"
+    }
+  ],
+  "matchPins": [
+    {
+      "MatchNum": 1,
+      "PIN": "1000"
+    },
+    {
+      "MatchNum": 2,
+      "PIN": "2000"
+    },
+    {
+      "MatchNum": 3,
+      "PIN": "3000"
+    },
+    {
+      "MatchNum": 4,
+      "PIN": "4000"
+    },
+    {
+      "MatchNum": 5,
+      "PIN": "5000"
+    },
+    {
+      "MatchNum": 6,
+      "PIN": "6000"
+    },
+    {
+      "MatchNum": 7,
+      "PIN": "7000"
+    },
+    {
+      "MatchNum": 8,
+      "PIN": "8000"
+    },
+    {
+      "MatchNum": 9,
+      "PIN": "9000"
+    }
+  ]
+};
+// ===== SNAPSHOT END â€” paste this whole block (all three marked lines and
+//   everything between them) over the old SNAPSHOT block, in BOTH
+//   index.html and live.html =====
+// Bumped by hand every time this file changes â€” see the matching constant in
+// index.html and Code.gs.
+const LIVE_VERSION = '2026-12-01a';
+document.getElementById('envBadge').innerHTML = `${ENV.toUpperCase()}<div style="font-size:11px; opacity:0.75;" id="liveVersionBadge">Page: ${LIVE_VERSION} â€¢ Backend: â€¦</div>`;
+async function loadVersionBadge() {
+  const el = document.getElementById('liveVersionBadge');
+  try {
+    const res = await apiGet('getVersion');
+    el.textContent = `Page: ${LIVE_VERSION} â€¢ Backend: ${res.success ? res.data.version : 'unknown'}`;
+  } catch (err) {
+    el.textContent = `Page: ${LIVE_VERSION} â€¢ Backend: unreachable`;
+  }
+}
+
+// ====================== API HELPERS ======================
+// The backend's save_* actions this page calls (saveMatchScores_ chief among
+// them) wait on a shared lock for up to 10s before giving up â€” a plain,
+// un-timed fetch() can then sit open far longer than that on a weak course
+// connection with no controlled way to react, and either hangs the UI or
+// eventually gets killed by the browser/OS with a bare "Failed to fetch"
+// that's indistinguishable from every other kind of failure. Every call here
+// goes through this instead, with a healthy margin above that 10s, so a
+// stuck request reliably gives up (and can be retried â€” see
+// saveCurrentMatch) well before that happens.
+const FETCH_TIMEOUT_MS = 20000;
+// Reads (GETs) get their own, longer timeout â€” see apiGet below for why a
+// tighter one can actually make real concurrent-load slowness worse rather
+// than better.
+const GET_TIMEOUT_MS = 35000;
+async function fetchWithTimeout(url, options, timeoutMs) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs || FETCH_TIMEOUT_MS);
+  try {
+    return await fetch(url, Object.assign({}, options, { signal: controller.signal }));
+  } finally {
+    clearTimeout(timer);
+  }
+}
+// GETs never change anything server-side, so â€” unlike apiPost, which leaves
+// retrying to whichever caller knows it's safe to repeat that particular
+// action (see saveCurrentMatch) â€” it's always safe for apiGet to quietly
+// retry on its own. loadShared() below fires it (now just once, via
+// getBootData) at boot; a slow answer used to be enough to fail the whole
+// load and leave the entry gate stuck on "Checkingâ€¦" until the page was
+// reloaded â€” this closes that gap at the source instead of relying on the
+// person to notice and retry.
+//
+// The timeout here is deliberately longer than a POST's (35s vs. 20s) and
+// the backoff between attempts has some randomness (jitter) mixed in. Both
+// of those are specifically about the tournament-day scenario of several
+// phones loading at once: these reads don't take a lock, so a slow one just
+// means Apps Script itself is busy, not stuck â€” cutting it off too early and
+// firing a retry doesn't relieve that load, it adds another request
+// competing for the same busy backend. A longer timeout gives an
+// already-in-flight request more room to just finish; jitter keeps several
+// phones that all timed out at the same moment from all retrying in the same
+// instant and re-colliding.
+async function apiGet(action, extra) {
+  const params = new URLSearchParams(Object.assign({ action, key: CFG.key }, extra || {}));
+  const url = CFG.backendUrl + '?' + params.toString();
+  const maxAttempts = 3;
+  let lastError;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      const res = await fetchWithTimeout(url, undefined, GET_TIMEOUT_MS);
+      return await res.json();
+    } catch (e) {
+      lastError = e;
+      if (attempt < maxAttempts) await new Promise((r) => setTimeout(r, 500 * attempt + Math.random() * 500));
+    }
+  }
+  throw lastError;
+}
+async function apiPost(action, body) {
+  const res = await fetchWithTimeout(CFG.backendUrl, { method: 'POST', body: JSON.stringify(Object.assign({ action, key: CFG.key }, body || {})) });
+  return res.json();
+}
+
+// ====================== TABS ======================
+document.querySelectorAll('.tab-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+    document.querySelectorAll('main > section').forEach((p) => (p.hidden = true));
+    btn.classList.add('active');
+    document.getElementById('tab-' + btn.dataset.tab).hidden = false;
+    if (btn.dataset.tab !== 'scoreboard' && sbArchive) leaveArchiveView_(false);
+    if (btn.dataset.tab === 'scoreboard') { loadYearOptionsOnce_(); loadScoreboard(); }
+  });
+});
+
+// ====================== SHARED STATE ======================
+// holeHC: two parallel Stroke Index tables â€” `default` (every tee except Red)
+// and `red` (Red tees only, which play to a different Stroke Index on this
+// course). Each is {hole: strokeIndex}.
+let settings = {}, roster = [], holeHC = { default: {}, red: {} };
+let pairings = { 1: [], 2: [] };
+let matchPins = []; // [{MatchNum, PIN}] x9 â€” one Scorekeeper PIN per match number, shared by both days
+let rosterByName = {}; // Name -> {HandicapIndex, Tee}
+// Scoreboard year picker: while a past tournament year is being viewed,
+// sbArchive holds that year's data (read-only) and sbLiveBackup holds the
+// current season's settings/roster/pairings so they can be put back.
+let sbArchive = null;
+let sbLiveBackup = null;
+
+function indexRoster() {
+  rosterByName = {};
+  roster.forEach((p) => { if (p.Name) rosterByName[p.Name] = p; });
+}
+
+// Which Stroke Index table a player's tee should use â€” Red tees get their own
+// table, everything else (Gold, White, Blue, blank, ...) shares the main one.
+function strokeIndexForTee(tee, hole) {
+  const isRed = (tee || '').trim().toLowerCase() === 'red';
+  const table = isRed ? holeHC.red : holeHC.default;
+  const row = table ? table[hole] : undefined;
+  return row ? row.StrokeIndex : undefined;
+}
+// Par doesn't change by tee, so it only lives in the default table.
+function parForHole(hole) {
+  const row = holeHC.default ? holeHC.default[hole] : undefined;
+  return row ? row.Par : '';
+}
+// Course Handicap = Handicap Index x (Slope/113) + (Course Rating - Par),
+// per this course's own rating/slope for each tee (Par 72 both tees):
+//   Red:  Slope 111, Rating 64.1
+//   Gold: Slope 120, Rating 67.1 (also used for any tee other than Red)
+// This is what actually gets used for strokes everywhere â€” matches the same
+// formula in index.html so Roster, print, and live scoring never disagree.
+function courseHandicap(handicapIndex, tee) {
+  const idx = parseFloat(handicapIndex);
+  if (isNaN(idx)) return '';
+  const isRed = (tee || '').trim().toLowerCase() === 'red';
+  const ch = isRed ? (idx * 111 / 113 + (64.1 - 72)) : (idx * 120 / 113 + (67.1 - 72));
+  return Math.round(ch);
+}
+
+// strokes a player receives on one hole, from their Course Handicap
+function strokesOnHole(handicapIndex, strokeIndex) {
+  const hc = parseFloat(handicapIndex);
+  const si = parseInt(strokeIndex, 10);
+  if (isNaN(hc) || isNaN(si) || hc <= 0) return 0;
+  const rounded = Math.round(hc);
+  const base = Math.floor(rounded / 18);
+  const extra = (si <= (rounded % 18)) ? 1 : 0;
+  return base + extra;
+}
+// Winner fields are stored directly as 'A' | 'B' | 'Half' | 'Conceded' | ''
+// (not yet entered) â€” this normalizes that into a
+// 'A'|'B'|'Half'|'Conceded'|'pending' shape so every downstream tally/display
+// helper (buildSegmentResult, progressionStripHtml, â€¦) has a single
+// consistent vocabulary to work with, blank/undefined included. 'Conceded' is
+// the sentinel written into remaining blank holes when a player concedes an
+// already-decided segment (see concedeSegment) â€” it counts as "decided" for
+// tallying purposes without awarding either side a hole.
+function normalizeWinner(w) {
+  return (w === 'A' || w === 'B' || w === 'Half' || w === 'Conceded') ? w : 'pending';
+}
+// Last-known-good cache for settings/roster/pairings/handicaps/PINs â€” the
+// slow-changing setup data, never live scores (those always need a real
+// fetch â€” see onScMatchSelected â€” since showing a stale score would be worse
+// than a brief wait for a correct one). Deliberately scoped per environment
+// (test vs live) so testing on ?env=test can never leak into, or get
+// overwritten by, the real tournament's cached data or vice versa.
+const SHARED_CACHE_KEY = 'legendsSharedCache_' + ENV;
+function loadCachedShared_() {
+  try {
+    const raw = localStorage.getItem(SHARED_CACHE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch (e) { return null; }
+}
+function saveCachedShared_(bootData) {
+  try {
+    localStorage.setItem(SHARED_CACHE_KEY, JSON.stringify(bootData));
+  } catch (e) { /* storage full/unavailable â€” page still works, just without an instant paint next load */ }
+}
+// Applies a boot-data snapshot â€” in the same raw shape apiGet('getBootData')
+// returns â€” to the shared module state and the bits of UI that don't need
+// anything else to have run first. One function, one shape, used
+// identically no matter which of the three sources it came from: this
+// device's own last-known-good cache, the EMBEDDED_SNAPSHOT baked into this
+// file, or a fresh live fetch (see loadShared below) â€” so there's exactly
+// one place that knows how to turn boot data into on-screen state.
+function applySharedSnapshot_(d) {
+  if (!d) return;
+  if (sbArchive && sbLiveBackup) {
+    // An archived year is on screen right now (see the Scoreboard's year
+    // picker) â€” park the fresh current-season data until it's put back,
+    // instead of letting it overwrite the archived view mid-read.
+    if (d.settings) sbLiveBackup.settings = d.settings;
+    if (d.roster) sbLiveBackup.roster = d.roster;
+    if (d.pairings1) sbLiveBackup.pairings1 = d.pairings1;
+    if (d.pairings2) sbLiveBackup.pairings2 = d.pairings2;
+  } else {
+    if (d.settings) { settings = d.settings; document.getElementById('tournamentTitle').textContent = settings.TournamentName || 'Heritage Legends Tournament'; applyTeamColorVars(); }
+    if (d.roster) { roster = d.roster; indexRoster(); }
+  }
+  if (d.holeHandicaps) {
+    holeHC.default = {};
+    d.holeHandicaps.forEach((row) => { if (row.Hole) holeHC.default[row.Hole] = { StrokeIndex: row.StrokeIndex, Par: row.Par }; });
+  }
+  if (d.holeHandicapsRed) {
+    holeHC.red = {};
+    d.holeHandicapsRed.forEach((row) => { if (row.Hole) holeHC.red[row.Hole] = { StrokeIndex: row.StrokeIndex }; });
+  }
+  if (!(sbArchive && sbLiveBackup)) {
+    if (d.pairings1) pairings['1'] = d.pairings1;
+    if (d.pairings2) pairings['2'] = d.pairings2;
+  }
+  if (d.matchPins) matchPins = d.matchPins;
+}
+// Used to fire 7 separate apiGet calls in parallel (getSettings, getRoster,
+// both hole-handicap tables, both days' pairings, getMatchPins) â€” measured
+// at ~16s on a live test. Each one makes the backend open the Spreadsheet by
+// ID from scratch before it can read anything, and Apps Script's own
+// per-project concurrency limits mean "7 in parallel" isn't really parallel
+// server-side. A single getBootData action (added to Code.gs alongside that
+// change) bundles all 7 into one request/one spreadsheet open, cutting a
+// ~16s load down to roughly what one of those 7 used to take on its own.
+async function loadShared() {
+  const res = await apiGet('getBootData');
+  if (!res.success) throw new Error(res.error || 'Could not load tournament data');
+  applySharedSnapshot_(res.data);
+  // Cache this fresh snapshot for next time â€” purely a head start for the
+  // NEXT page load (see boot() below); this fetch always runs regardless of
+  // what was painted from cache or EMBEDDED_SNAPSHOT, and its result always
+  // wins over both.
+  saveCachedShared_(res.data);
+}
+
+function teamNames() {
+  return { A: settings.TeamAName || 'Team A', B: settings.TeamBName || 'Team B' };
+}
+function teamColors() {
+  return { A: settings.TeamAColor || '#ADD8E6', B: settings.TeamBColor || '#F08080' };
+}
+// Mirrors teamColors() into CSS custom properties so plain CSS rules (the
+// leaderboard's lead/final-lead highlighting, which needs nested-selector
+// text-color overrides that inline styles can't reach) can use the actual
+// configured team colors too, not just the HTML this file builds directly.
+// Called once settings load, and again any time settings are reloaded.
+function applyTeamColorVars() {
+  const colors = teamColors();
+  document.documentElement.style.setProperty('--team-a-color', colors.A);
+  document.documentElement.style.setProperty('--team-b-color', colors.B);
+}
+// "Team " prefix for a team-level "<name> Wins" pick button â€” used only for
+// team-vs-team picks (Day 1 both segments, Day 2 Best Ball), never for an
+// Individual Match Play button (those are labeled with a player's own name,
+// not a team name). Whatever a captain names their team next season â€”
+// singular ("Kusilek Crew") or plural ("Birdie Boys") â€” "Team <name> Wins"
+// always reads correctly, so there's nothing to fix again year to year.
+function teamWinLabel(name) {
+  return `Team ${name}`;
+}
+// A small colored circle for a team's chosen branding color, meant to sit
+// right before that team's name wherever it's displayed â€” kept separate from
+// teamNames()'s plain strings so those stay safe to use anywhere, HTML or not.
+function teamDotHtml(color) {
+  const c = escapeHtml(color || '#999999');
+  return `<span style="display:inline-block; width:10px; height:10px; border-radius:50%; background:${c}; border:1px solid rgba(0,0,0,0.35); margin-right:5px; vertical-align:middle; flex-shrink:0;"></span>`;
+}
+function teamNameHtml(name, color) {
+  return `${teamDotHtml(color)}${escapeHtml(name)}`;
+}
+// Mirrors isDayLocked_ in Code.gs â€” the server enforces this on every save
+// regardless, but checking it here too lets the UI show a clear "locked"
+// message instead of scorekeepers hitting a failed-save error after typing.
+function dayIsLocked(day) {
+  const v = settings[day === '2' ? 'Day2Locked' : 'Day1Locked'];
+  return v === true || v === 'TRUE' || v === 'true';
+}
+function matchLabel(day, row) {
+  const has = row.TeamA_P1 || row.TeamA_P2 || row.TeamB_P1 || row.TeamB_P2;
+  if (!has) return `Match ${row.MatchNum} (not set up yet)`;
+  return `Match ${row.MatchNum}: ${row.TeamA_P1 || '?'} / ${row.TeamA_P2 || '?'}  vs  ${row.TeamB_P1 || '?'} / ${row.TeamB_P2 || '?'}`;
+}
+// Roster names are stored "Last, First". Most display spots show just the
+// last name to keep things short â€” but when two players on the roster share
+// a last name (e.g. two Davises), that alone is ambiguous, so a first
+// initial is appended for BOTH of them: "Davis J" / "Davis L". Anyone whose
+// last name is unique still shows as plain "Davis". Duplicates are computed
+// fresh from the current roster on every call (the roster is small, so this
+// is cheap) rather than cached, so it stays correct if the roster changes.
+// Doesn't further disambiguate two players who'd ALSO share a first initial
+// (e.g. "Davis, Jay" and "Davis, James") â€” rare enough not to handle here;
+// use a Roster nickname-style edit if that ever comes up.
+function lastNameRaw_(name) {
+  if (!name) return '';
+  const idx = name.indexOf(',');
+  return (idx === -1 ? name : name.slice(0, idx)).trim();
+}
+function duplicateLastNames_() {
+  const counts = {};
+  (roster || []).forEach((p) => {
+    const ln = lastNameRaw_(p.Name);
+    if (!ln) return;
+    const key = ln.toLowerCase();
+    counts[key] = (counts[key] || 0) + 1;
+  });
+  const dupes = new Set();
+  Object.keys(counts).forEach((k) => { if (counts[k] > 1) dupes.add(k); });
+  return dupes;
+}
+function lastName(name) {
+  if (!name) return '?';
+  const ln = lastNameRaw_(name);
+  if (!ln) return name;
+  if (!duplicateLastNames_().has(ln.toLowerCase())) return ln;
+  const idx = name.indexOf(',');
+  const first = idx === -1 ? '' : name.slice(idx + 1).trim();
+  const initial = first ? first.charAt(0).toUpperCase() : '';
+  return initial ? `${ln} ${initial}` : ln;
+}
+// "Last, F." â€” last name plus first initial only. Used everywhere on the
+// Scoreboard tab so every player reads the same way. Roster names are stored
+// "Last, First"; a name with no comma is returned unchanged, and an empty
+// slot shows "?" like lastName() does.
+function nameLastInitial(name) {
+  if (!name) return '?';
+  const idx = name.indexOf(',');
+  if (idx === -1) return String(name).trim();
+  const ln = name.slice(0, idx).trim();
+  const first = name.slice(idx + 1).trim();
+  return first ? `${ln}, ${first.charAt(0).toUpperCase()}.` : ln;
+}
+function hasPlayersLb(row) {
+  return !!(row.TeamA_P1 || row.TeamA_P2 || row.TeamB_P1 || row.TeamB_P2);
+}
+// Points are always in 0.5 steps â€” format drops a trailing ".0" but keeps ".5".
+function formatPts(n) {
+  return (Math.round(n * 2) / 2).toString();
+}
+
+// ====================== LIVE SCORING ======================
+let currentHoles = []; // in-memory grid for the currently selected match
+// Pending autosaves, keyed by "day_matchNum" â€” a separate timer per match
+// rather than one shared timer, so editing a different match (or just
+// switching which match you're viewing) never cancels or overwrites another
+// match's still-pending save. Each entry captures the day/matchNum/holes it
+// was scheduled for, so it always saves the right data to the right match
+// even after you've navigated away â€” see scheduleAutosave/saveCurrentMatch.
+let saveTimers = {};
+// Both keyed by "day_matchNum", alongside saveTimers above:
+//  - inFlightSaves[key]: true while a saveMatchScores POST for that match is
+//    actually talking to the server.
+//  - queuedSaves[key]: the newest {day, matchNum, holes} snapshot that came
+//    in WHILE one was in flight â€” sent as soon as the in-flight one finishes,
+//    instead of firing a second overlapping request whose response could
+//    land first and get overwritten by the earlier one's late-arriving
+//    response (or vice versa), silently losing whichever entry lost that
+//    race. See saveCurrentMatch.
+let inFlightSaves = {};
+let queuedSaves = {};
+let scHoleIndex = 0; // 0-based, 0..17 â€” which hole the hbh view is showing
+
+// Snapshot (by "day_matchNum") of the hole data as of the last time it was
+// either freshly loaded from the sheet or confirmed written back to it â€” the
+// "confirmed saved" baseline the per-hole indicator strip compares against,
+// so a hole that's been tapped but not yet confirmed saved reads differently
+// from one that's actually landed in the sheet. See holeSaveState below.
+let lastSavedHolesByMatch = {};
+// Set the instant a segment transitions from "still in doubt" to
+// "mathematically decided" (see the .wpick-btn click handler in
+// renderHoleByHole) â€” { day, matchNum, field, hole } identifying which
+// segment triggered it. Cleared on Concede, on Continue Playing, on
+// switching matches, or if the segment somehow becomes undecided again
+// (e.g. a pick gets toggled back off). Kept as plain module state rather
+// than anything persisted â€” it only needs to survive re-renders of the
+// current match, not reloads.
+let concedeBannerFor = null;
+// Matches whose "Accept Results and go to Scoreboard" banner (below) has
+// been dismissed by tapping that button â€” keyed 'day_matchNum'. Plain
+// in-memory state, not persisted: a fresh page load shows the banner again
+// for any match that's still complete, which is fine (there's nothing left
+// to accidentally re-enter once every hole is final).
+let acceptedMatches = new Set();
+
+// ---- CLOSEST TO THE PIN: placard pickup alert ----
+// Placards sit on the 4 par-3s (5, 8, 12, 17); whichever group plays a given
+// par-3 LAST that day is the one that should collect it and drop it at the
+// pro shop. On a shotgun start every group plays 18 holes starting from its
+// own Start Hole and wrapping back around, so the group that plays hole T
+// last is whichever group's Start Hole is the very next one actually used,
+// going forward from T (wrapping 18 -> 1) â€” that next hole is the START of
+// their day, which makes T the END of it (their 18th hole played). This
+// works for any shotgun arrangement, including one that skips holes entirely
+// (not every hole has a group teeing off there) and one with a doubled-up
+// tee (e.g. "18a"/"18b" both starting on 18 a few minutes apart) â€” in the
+// doubled-up case both matches come back as responsible, which just means
+// the alert can pop up for either.
+const CLOSEST_TO_PIN_HOLES = [5, 8, 12, 17];
+// Fires at most once per (day, matchNum, hole) per page load, even if that
+// hole's result gets saved again later (a correction, a retried autosave) â€”
+// keyed 'day_matchNum_hole'. Plain in-memory state, not persisted; a fresh
+// page load can show it again, which is fine since it only pops up for
+// whichever match is actually responsible, when it actually completes that
+// hole.
+let placardAlerted = new Set();
+function ctpResponsibleMatchNums(day, targetHole) {
+  const starts = (pairings[day] || [])
+    .filter((r) => hasPlayersLb(r) && r.StartHole)
+    .map((r) => ({ matchNum: String(r.MatchNum), start: startHoleNumberOf(r.StartHole) }))
+    .filter((x) => x.start !== null);
+  if (!starts.length) return [];
+  // Steps forward from targetHole to reach start hole s (1..18, never 0 â€”
+  // a group starting ON targetHole plays it FIRST, not last, so it's
+  // deliberately the worst-ranked candidate, not the best).
+  const distForward = (s) => ((s - targetHole - 1 + 18) % 18) + 1;
+  let best = Infinity;
+  starts.forEach((x) => { const d = distForward(x.start); if (d < best) best = d; });
+  return starts.filter((x) => distForward(x.start) === best).map((x) => x.matchNum);
+}
+// Whether `holeRow` (0-based idx into the 18-hole grid) already carries a
+// real result for CTP purposes â€” mirrors how each mode actually records a
+// hole: Day 1 and Day 2's front 9 (Best Ball) each have one Winner-style
+// field for the whole group; Day 2's back 9 runs two separate Individual
+// Match Play results (MP1Winner/MP2Winner) for the same physical hole, so
+// either one counts (they're entered together, behind one Save button).
+function holeIsCompletedForCTP(day, holeRow, idx) {
+  if (!holeRow) return false;
+  if (day === '2' || day === 2) {
+    return idx <= 8 ? !!holeRow.BestBallWinner : !!(holeRow.MP1Winner || holeRow.MP2Winner);
+  }
+  return !!holeRow.Winner;
+}
+// Called right after a save of `holes` for (day, matchNum) is confirmed
+// written to the sheet â€” see saveCurrentMatch. Compares against `prevHoles`
+// (the last confirmed-saved snapshot, from BEFORE this save) so the alert
+// only fires the moment a placard hole newly gets a result, not on every
+// later resave of a match that already finished it.
+function checkPlacardPickup(day, matchNum, prevHoles, holes) {
+  CLOSEST_TO_PIN_HOLES.forEach((hole) => {
+    const idx = hole - 1;
+    const wasDone = holeIsCompletedForCTP(day, (prevHoles || [])[idx], idx);
+    const isDone = holeIsCompletedForCTP(day, holes[idx], idx);
+    if (wasDone || !isDone) return; // not a fresh completion of this hole
+    const key = day + '_' + matchNum + '_' + hole;
+    if (placardAlerted.has(key)) return;
+    if (!ctpResponsibleMatchNums(day, hole).includes(String(matchNum))) return;
+    placardAlerted.add(key);
+    alert(`Pick up the Closest to the Pin marker for hole ${hole}`);
+  });
+}
+// True once every segment of this match has no holes left blank â€” a played-
+// out or conceded result either way (see buildSegmentResult's `final`).
+// Shared by the "Accept Results" banner in both Hole-by-Hole and Enter Match
+// Winner mode, so "the match is done" means exactly the same thing in both.
+function matchIsComplete(day, pairingRow, holes) {
+  if (!pairingRow) return false;
+  const { segs } = segmentInfoFromHoles(day, pairingRow, holes);
+  return segs.length > 0 && segs.every((s) => s.final);
+}
+function acceptResultsBannerHtml(day, matchNum, pairingRow, holes) {
+  if (acceptedMatches.has(day + '_' + matchNum)) return '';
+  if (!matchIsComplete(day, pairingRow, holes)) return '';
+  const { segs } = segmentInfoFromHoles(day, pairingRow, holes);
+  const names = teamNames();
+  let ptsA = 0, ptsB = 0;
+  segs.forEach((s) => { ptsA += s.points.A; ptsB += s.points.B; });
+  const resultText = ptsA > ptsB
+    ? `${escapeHtml(names.A)} wins, ${formatPts(ptsA)}â€“${formatPts(ptsB)}`
+    : ptsB > ptsA
+      ? `${escapeHtml(names.B)} wins, ${formatPts(ptsB)}â€“${formatPts(ptsA)}`
+      : `Match tied, ${formatPts(ptsA)}â€“${formatPts(ptsB)}`;
+  return `
+    <div class="final-results-banner">
+      <div class="final-results-title">Match ${escapeHtml(String(matchNum))} complete</div>
+      <div class="final-results-score">${resultText}</div>
+      <button type="button" class="primary" onclick="acceptMatchResults('${day}', '${matchNum}')">Accept Results of Match ${escapeHtml(String(matchNum))} and go to Scoreboard</button>
+    </div>
+  `;
+}
+function acceptMatchResults(day, matchNum) {
+  acceptedMatches.add(day + '_' + matchNum);
+  // Land on this match's own day rather than whatever the Scoreboard's day
+  // dropdown last had â€” one less tap to see the result that was just entered.
+  const sbDaySel = document.getElementById('sbDay');
+  if (sbDaySel) sbDaySel.value = day;
+  document.querySelector('.tab-btn[data-tab="scoreboard"]').click();
+}
+function cloneHoles(holes) { return JSON.parse(JSON.stringify(holes || [])); }
+function fieldsForDay(day) { return day === '2' ? ['BestBallWinner', 'MP1Winner', 'MP2Winner'] : ['Winner']; }
+// 'empty' â€” no result entered at all; 'saved' â€” matches the last confirmed-
+// saved snapshot; 'unsaved' â€” has a result that differs from (or isn't yet
+// in) that snapshot, i.e. entered here but not confirmed written to the
+// sheet yet (still mid-autosave-debounce, or the save hasn't been retried
+// since an error).
+function holeSaveState(day, matchNum, idx) {
+  const holeRow = currentHoles[idx];
+  if (!holeRow) return 'empty';
+  const fields = fieldsForDay(day);
+  const hasValue = fields.some((f) => holeRow[f]);
+  if (!hasValue) return 'empty';
+  const saved = (lastSavedHolesByMatch[day + '_' + matchNum] || [])[idx];
+  const matchesSaved = saved && fields.every((f) => String(saved[f] || '') === String(holeRow[f] || ''));
+  return matchesSaved ? 'saved' : 'unsaved';
+}
+// Compares what was just POSTed against what the server handed back right
+// after writing it (saveMatchScores_ returns the sheet's own post-write rows
+// for this match) â€” catches the sheet silently not ending up with what we
+// think we sent (a write that got clobbered, a lock/quota hiccup Apps Script
+// swallowed, etc.) instead of trusting a bare "success" from the API call.
+function holesMatchServerRows(day, sentHoles, serverRows) {
+  const byHole = {};
+  (serverRows || []).forEach((r) => { byHole[r.Hole] = r; });
+  const fields = fieldsForDay(day);
+  return sentHoles.every((h) => {
+    const r = byHole[h.Hole] || {};
+    return fields.every((f) => String(r[f] || '') === String(h[f] || ''));
+  });
+}
+
+// ---- per-match PIN gate ----
+// A match's Scorekeeper PIN (set by the admin on the Scorekeeper PINs tab) is
+// optional â€” blank means anyone with this link can still enter that match's
+// scores, same as before this existed. It's one PIN per match NUMBER, shared
+// by both days, so entering it once unlocks that match on Day 1 and Day 2
+// both. When set, this device has to enter it once; it's then remembered
+// here (localStorage) so the same phone doesn't have to re-enter it every
+// time. This only gates the score-ENTRY UI â€” the Scoreboard tab is
+// unaffected and stays open/read-only to everyone regardless.
+// A PIN typed with a leading zero (e.g. "0007") can end up mismatching a
+// stored value that lost that zero somewhere upstream â€” most commonly a PIN
+// typed straight into the Google Sheet's MatchPins tab instead of through
+// this app's own PIN box, where Sheets' own auto-formatting can silently
+// turn "0007" into the number 7 before this app ever reads it back (the
+// String(...) coercion elsewhere just stops that from crashing the page; it
+// can't restore a zero that's already gone). Treating two all-digit PINs as
+// the same whenever they're numerically equal â€” not just textually
+// identical â€” means a scorekeeper handed "0007" isn't locked out by that
+// kind of drift, however it happened.
+function pinsMatch(entered, required) {
+  if (!entered || !required) return false;
+  if (entered === required) return true;
+  return /^\d+$/.test(entered) && /^\d+$/.test(required) && Number(entered) === Number(required);
+}
+// A match number's PIN, looked up from the MatchPins sheet. By default one
+// shared PIN (column PIN) covers that match number on both days; the admin
+// may OPTIONALLY set a different Day1PIN and/or Day2PIN, which â€” when filled
+// in â€” replaces the shared PIN for that day only. `day` is '1' or '2'; with
+// no day given, the shared PIN is returned.
+function pinForMatch(matchNum, day) {
+  const row = matchPins.find((r) => String(r.MatchNum) === String(matchNum));
+  if (!row) return '';
+  const shared = String(row.PIN == null ? '' : row.PIN).trim();
+  if (day === '1' || day === '2' || day === 1 || day === 2) {
+    const over = String(row['Day' + day + 'PIN'] == null ? '' : row['Day' + day + 'PIN']).trim();
+    if (over) return over;
+  }
+  return shared;
+}
+// Remembered PINs are stored per match AND per day, so a device can hold a
+// Day 1 PIN and a different Day 2 PIN for the same match at once. The old
+// day-less key (written by earlier versions of this page) is still honored
+// as a fallback, so devices that already unlocked a match keep working.
+function pinStorageKey(matchNum, day) { return `legends_pin_${ENV}_${matchNum}` + (day ? `_d${day}` : ''); }
+function getStoredPin(matchNum, day) {
+  try {
+    return (day ? localStorage.getItem(pinStorageKey(matchNum, day)) : null) || localStorage.getItem(pinStorageKey(matchNum));
+  } catch (e) { return null; }
+}
+// With no day given, remembers the PIN for both days.
+function storePin(matchNum, pin, day) {
+  try {
+    if (day) localStorage.setItem(pinStorageKey(matchNum, day), pin);
+    else { localStorage.setItem(pinStorageKey(matchNum, '1'), pin); localStorage.setItem(pinStorageKey(matchNum, '2'), pin); }
+  } catch (e) {}
+}
+// ---- admin bypass ----
+// Entering the same Admin PIN used to unlock the admin page (Settings â†’
+// Admin PIN) into ANY match's lock screen unlocks every match on this
+// device, not just that one â€” so the admin doesn't need each foursome's
+// individual code to jump in and fix or enter a score. Stored once, device-
+// wide, separately from any per-match PIN this device may also remember.
+function adminUnlockKey() { return `legends_admin_${ENV}`; }
+function getAdminUnlocked() {
+  try { return localStorage.getItem(adminUnlockKey()) === '1'; } catch (e) { return false; }
+}
+function adminNameKey() { return `legends_adminname_${ENV}`; }
+function getAdminName() {
+  try { return localStorage.getItem(adminNameKey()) || ''; } catch (e) { return ''; }
+}
+// `name` is the admin whose PIN unlocked this device (from the server), kept
+// so changes made in admin mode are attributed to that person in the log.
+function setAdminUnlocked(v, name) {
+  try {
+    if (v) {
+      localStorage.setItem(adminUnlockKey(), '1');
+      localStorage.setItem(adminNameKey(), name || '');
+    } else {
+      localStorage.removeItem(adminUnlockKey());
+      localStorage.removeItem(adminNameKey());
+    }
+  } catch (e) {}
+}
+// Admin PINs are checked on the server (they are never sent to this page).
+// Resolves { ok:true, name } or { ok:false, error }.
+async function verifyAdminOnServer_(pin, where) {
+  try {
+    const res = await apiPost('verifyAdminPin', { pin, where });
+    return res.success ? { ok: true, name: res.data.name } : { ok: false, error: res.error || 'Incorrect PIN.' };
+  } catch (e) {
+    return { ok: false, error: 'Could not reach the server â€” check your connection and try again.' };
+  }
+}
+// Mirrors suspendPinsOn() in index.html.
+function suspendPinsOn() {
+  const v = settings && settings.SuspendScorePins;
+  return v === true || v === 'TRUE' || v === 'true';
+}
+// Mirrors concedeEnabled() in index.html. Defaults ON (existing behavior)
+// unless the admin has explicitly turned it off in Settings.
+function concedeEnabled() {
+  const v = settings && settings.ConcedeEnabled;
+  return !(v === false || v === 'FALSE' || v === 'false');
+}
+function matchIsUnlocked(matchNum, day) {
+  if (suspendPinsOn()) return true; // testing mode â€” Settings â†’ Suspend PIN Requirement
+  if (getAdminUnlocked()) return true;
+  const requiredPin = pinForMatch(matchNum, day);
+  if (!requiredPin) return true; // no PIN set for this match/day â€” open to anyone
+  return pinsMatch(getStoredPin(matchNum, day), requiredPin);
+}
+
+document.getElementById('scDay').addEventListener('change', onScDayOrMatchChange);
+document.getElementById('scMatch').addEventListener('change', onScMatchSelected);
+
+function populateMatchDropdown() {
+  const day = document.getElementById('scDay').value;
+  const sel = document.getElementById('scMatch');
+  sel.innerHTML = '';
+  pairings[day].forEach((row) => {
+    const opt = document.createElement('option');
+    opt.value = row.MatchNum;
+    opt.textContent = matchLabel(day, row);
+    sel.appendChild(opt);
+  });
+}
+// Switching the Day dropdown used to silently reset the Match dropdown back
+// to Match 1 (populateMatchDropdown rebuilds it from scratch, and a rebuilt
+// <select> defaults to its first option) instead of staying on whatever
+// match number was already selected. Since a Scorekeeper PIN now unlocks one
+// match NUMBER across both days, that reset made switching to Day 2 look
+// like it demanded a second PIN â€” really it had quietly jumped to Match 1
+// (someone else's match, usually still locked), not asked twice for the same
+// one. Restoring the same match number here is what makes "enter it once"
+// actually hold across the Day tab.
+function onScDayOrMatchChange() {
+  const prevMatchNum = document.getElementById('scMatch').value;
+  populateMatchDropdown();
+  const sel = document.getElementById('scMatch');
+  if (prevMatchNum && Array.from(sel.options).some((o) => o.value === prevMatchNum)) {
+    sel.value = prevMatchNum;
+  }
+  onScMatchSelected();
+}
+async function onScMatchSelected() {
+  const day = document.getElementById('scDay').value;
+  const matchNum = document.getElementById('scMatch').value;
+  scHoleIndex = 0;
+  concedeBannerFor = null;
+  if (!matchNum) { currentHoles = []; renderScoringUI(day, matchNum); return; }
+  const res = await apiGet('getScores', { day });
+  const rows = res.success ? res.data.filter((r) => String(r.MatchNum) === String(matchNum)) : [];
+  currentHoles = buildHoleGrid(day, matchNum, rows);
+  // Whatever just came back from the sheet is, by definition, already saved â€”
+  // seed the baseline the per-hole indicator strip compares against so every
+  // hole loaded this way starts out reading as "saved," not "unsaved."
+  if (res.success) lastSavedHolesByMatch[day + '_' + matchNum] = cloneHoles(currentHoles);
+  const pairingRow = pairings[day].find((r) => String(r.MatchNum) === String(matchNum));
+  // Jump straight to the first hole that still needs a result, so a
+  // scorekeeper picking up mid-round doesn't have to page through
+  // already-entered holes. Search starts at this match's own Start Hole and
+  // wraps around 1..18 â€” a shotgun match starting at, say, hole 13 lands on
+  // hole 13 (not hole 1, which for that match hasn't been played yet and
+  // never will read as "done"). Falls back to the start hole itself if
+  // everything's blank or everything's already entered.
+  const startNum = startHoleNumberOf(pairingRow && pairingRow.StartHole) || 1;
+  const startIdx = startNum - 1;
+  let firstBlankIdx = startIdx;
+  for (let i = 0; i < 18; i++) {
+    const idx = (startIdx + i) % 18;
+    if (holeIsBlank(day, currentHoles[idx])) { firstBlankIdx = idx; break; }
+  }
+  scHoleIndex = firstBlankIdx;
+  renderScoringUI(day, matchNum);
+}
+
+function holeIsBlank(day, holeRow) {
+  if (day === '2') {
+    return holeRow.Hole <= 9 ? !holeRow.BestBallWinner : !(holeRow.MP1Winner && holeRow.MP2Winner);
+  }
+  return !holeRow.Winner;
+}
+
+function buildHoleGrid(day, matchNum, existingRows) {
+  const byHole = {};
+  existingRows.forEach((r) => { byHole[r.Hole] = r; });
+  const holes = [];
+  for (let h = 1; h <= 18; h++) {
+    const r = byHole[h] || {};
+    if (day === '2') {
+      holes.push({ Hole: h, BestBallWinner: r.BestBallWinner || '', MP1Winner: r.MP1Winner || '', MP2Winner: r.MP2Winner || '' });
+    } else {
+      holes.push({ Hole: h, Winner: r.Winner || '' });
+    }
+  }
+  return holes;
+}
+
+// Top-level dispatcher: once a match is picked and unlocked, shows either the
+// one-hole-at-a-time entry view or the "Enter Match Winner" segment-level
+// view, per scEntryMode (see scModeToggleHtml/setScEntryMode).
+function renderScoringUI(day, matchNum) {
+  const toggleEl = document.getElementById('scViewToggle');
+  const modeEl = document.getElementById('scModeToggle');
+  if (!matchNum) {
+    toggleEl.innerHTML = '';
+    if (modeEl) modeEl.innerHTML = '';
+    document.getElementById('scGridWrap').innerHTML = '<p class="hint">Set up this match\'s pairing first (Admin â†’ Pairings) before entering scores.</p>';
+    document.getElementById('scStatusLines').innerHTML = '';
+    return;
+  }
+  if (!matchIsUnlocked(matchNum, day)) {
+    toggleEl.innerHTML = '';
+    if (modeEl) modeEl.innerHTML = '';
+    renderPinLock(day, matchNum);
+    return;
+  }
+  if (dayIsLocked(day)) {
+    toggleEl.innerHTML = '';
+    if (modeEl) modeEl.innerHTML = '';
+    document.getElementById('scStatusLines').innerHTML = '';
+    document.getElementById('scGridWrap').innerHTML = `
+      <div class="card" style="margin:0; background:#fdecea; border-color:var(--error);">
+        <p class="hint" style="margin-top:0; color:var(--error); font-weight:600;">Day ${escapeHtml(day)} results are locked by the admin â€” scores can no longer be changed. Check the Scoreboard tab for final results.${day === '1' ? ' To enter Day 2 results, click on the dropdown window above and select "Day 2."' : ''}</p>
+      </div>
+    `;
+    return;
+  }
+  if (suspendPinsOn()) {
+    // No PIN gate is actually active right now, so there's nothing to "Forget"
+    // or "Exit" â€” just say so, rather than showing a button that wouldn't do
+    // anything meaningful while this is on.
+    toggleEl.innerHTML = '<span class="hint" style="margin-left:auto; color:#b8860b; font-weight:600;">Testing mode: PIN requirement is suspended for every match</span>';
+  } else {
+    toggleEl.innerHTML = getAdminUnlocked()
+      ? `<button type="button" class="secondary" style="margin-left:auto;" onclick="exitAdminMode('${day}', '${matchNum}')">Exit Admin Mode${getAdminName() ? ' (' + escapeHtml(getAdminName()) + ')' : ''}</button>`
+      : (pinForMatch(matchNum, day)
+          ? `<button type="button" class="secondary" style="margin-left:auto;" onclick="lockMatch('${matchNum}')">Forget PIN</button>`
+          : '');
+  }
+  if (modeEl) modeEl.innerHTML = scModeToggleHtml();
+  renderCurrentEntryView(day, matchNum);
+}
+
+// Clears this device's remembered PIN for this match and re-shows the lock
+// screen â€” for handing the phone to a different foursome, or if the wrong
+// code got saved. (If the admin changes a match's PIN, this device is
+// automatically re-locked next time it's selected â€” no need for this.)
+function lockMatch(matchNum) {
+  try {
+    localStorage.removeItem(pinStorageKey(matchNum));
+    localStorage.removeItem(pinStorageKey(matchNum, '1'));
+    localStorage.removeItem(pinStorageKey(matchNum, '2'));
+  } catch (e) {}
+  renderScoringUI(document.getElementById('scDay').value, matchNum);
+}
+
+// Turns off this device's admin bypass (see matchIsUnlocked) â€” every match
+// goes back to needing either its own PIN or the Admin PIN again. Any
+// per-match PINs this device separately remembered are untouched.
+function exitAdminMode(day, matchNum) {
+  setAdminUnlocked(false);
+  renderScoringUI(day, matchNum);
+}
+
+// Shown instead of the scoring UI when this match has a PIN set and this
+// device hasn't unlocked it yet.
+function renderPinLock(day, matchNum) {
+  document.getElementById('scStatusLines').innerHTML = '';
+  const wrap = document.getElementById('scGridWrap');
+  wrap.innerHTML = `
+    <div class="card" style="margin:0; background:#fbf3e4; border-color:var(--gold);">
+      <p class="hint" style="margin-top:0;">This match is protected â€” enter the PIN given to this foursome to enter scores. (The Scoreboard tab is still open to everyone.)</p>
+      <div class="row">
+        <input type="text" inputmode="numeric" id="matchPinInput" placeholder="PIN" maxlength="8" style="font-size:1.1rem; padding:10px 12px; width:120px;">
+        <button type="button" class="primary" onclick="tryUnlockMatch('${day}', '${matchNum}')">Unlock</button>
+      </div>
+      <div id="pinError" class="hint" style="color:var(--error);"></div>
+    </div>
+  `;
+  const input = document.getElementById('matchPinInput');
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') tryUnlockMatch(day, matchNum); });
+  input.focus();
+}
+async function tryUnlockMatch(day, matchNum) {
+  const entered = document.getElementById('matchPinInput').value.trim();
+  const requiredPin = pinForMatch(matchNum, day);
+  if (!(entered && requiredPin && pinsMatch(entered, requiredPin))) {
+    // Not this match's PIN â€” it may be an admin's own PIN, which unlocks every
+    // match on this device (checked on the server).
+    const errEl = document.getElementById('pinError');
+    if (!entered) { errEl.textContent = 'Enter the PIN.'; return; }
+    errEl.textContent = 'Checkingâ€¦';
+    const v = await verifyAdminOnServer_(entered, 'scoring page');
+    if (v.ok) {
+      setAdminUnlocked(true, v.name);
+      renderScoringUI(day, matchNum);
+    } else {
+      errEl.textContent = /too many/i.test(v.error) ? v.error : (/reach the server/i.test(v.error) ? v.error : 'Incorrect PIN â€” check with your foursome or the admin.');
+    }
+    return;
+  }
+  if (true) {
+    // Remember it for the day it was typed into; if the other day uses the
+    // very same PIN (the usual shared-PIN case), remember it there too.
+    storePin(matchNum, entered, day);
+    const otherDay = day === '1' ? '2' : '1';
+    if (pinsMatch(entered, pinForMatch(matchNum, otherDay))) storePin(matchNum, entered, otherDay);
+    renderScoringUI(day, matchNum);
+  }
+}
+// ---- direct hole-winner tap UI (replaces gross-score entry) ----
+// The scorekeeper works out who actually won the hole (using the stroke
+// hints below each side's name to judge net results fairly) and taps that
+// side, or Tie â€” no gross strokes are typed in anywhere.
+function lastNameOrUnassigned(name) { return name ? lastName(name) : '(unassigned)'; }
+function playerStrokeNoteHtml(name, hole) {
+  const p = rosterByName[name];
+  if (!p) return '';
+  const si = strokeIndexForTee(p.Tee, hole);
+  const strokes = strokesOnHole(courseHandicap(p.HandicapIndex, p.Tee), si);
+  if (strokes <= 0) return '';
+  return `<div class="hbh-stroke-note">${escapeHtml(lastName(name))}: gets ${strokes} stroke${strokes > 1 ? 's' : ''}<span class="hbh-dot"></span></div>`;
+}
+// Button text: the Tie button just says "Tie"; each side's own button says
+// "<name> Wins" so the row is self-explanatory without a separate label line
+// above it. Each side's own button is always shaded with that team's own
+// color (not just once picked) â€” easier to tell the two sides apart at a
+// glance for anyone who isn't used to the app; the button that's actually
+// picked is marked with a bold border and a leading checkmark instead, since
+// a color change alone wouldn't be visible against a background that's
+// already colored either way.
+// holeSuffix (optional, e.g. " Hole 5") is appended to every button's label â€”
+// passed only by the hole-by-hole call sites below (teamWinnerBlockHtml /
+// matchupWinnerBlockHtml), never by matchWinnerBlockHtml's whole-9 segment
+// picks, since "Wins Hole 5" wouldn't make sense for a pick covering 9 holes.
+function winnerButtonsHtml(field, val, aLabel, bLabel, extraBtnHtml, aColor, bColor, holeSuffix) {
+  const suffix = holeSuffix || '';
+  const btn = (v, rawLabel, cls, color) => {
+    const isActive = val === v;
+    const label = (isActive ? 'âœ“ ' : '') + (v === 'Half' ? `${rawLabel}${suffix}` : `${rawLabel} Wins${suffix}`);
+    const style = color ? ` style="background:${escapeHtml(color)};"` : '';
+    return `<button type="button" class="wpick-btn ${isActive ? 'active ' + cls : ''}" data-wfield="${field}" data-wval="${v}"${style}>${escapeHtml(label)}</button>`;
+  };
+  return `<div class="wpick-row">${btn('A', aLabel, 'wpick-a', aColor)}${btn('Half', 'Tie', 'wpick-half')}${btn('B', bLabel, 'wpick-b', bColor)}${extraBtnHtml || ''}</div>`;
+}
+// Team-vs-team pick (Day 1 both segments, Day 2 Best Ball) â€” just the three
+// buttons, since each button's own "<Team> Wins" text already says who it's
+// for. extraBtnHtml (optional) is appended into the same button row â€” used
+// to fold the "Save and move to hole N" button onto this line. Only ever
+// used from hole-by-hole entry (renderHoleByHole), so it always labels its
+// buttons with the specific hole (" Hole N") â€” see winnerButtonsHtml above.
+function teamWinnerBlockHtml(field, holeRow, hole, aLabel, bLabel, extraBtnHtml, aColor, bColor) {
+  const val = holeRow[field] || '';
+  return `<div class="wpick-block">${winnerButtonsHtml(field, val, aLabel, bLabel, extraBtnHtml, aColor, bColor, ` Hole ${hole}`)}</div>`;
+}
+// Player-vs-player pick (Day 2 Individual Match Play, one block per MP slot).
+// extraBtnHtml (optional) is appended into the same button row. aColor/bColor
+// (optional) mark which team each player belongs to with a small dot, since
+// this is otherwise a player-vs-player screen with no team names in sight.
+// Only ever used from hole-by-hole entry, same as teamWinnerBlockHtml above.
+function matchupWinnerBlockHtml(field, holeRow, hole, aName, bName, extraBtnHtml, aColor, bColor) {
+  const val = holeRow[field] || '';
+  const aLabel = lastNameOrUnassigned(aName), bLabel = lastNameOrUnassigned(bName);
+  const aDot = aColor ? teamDotHtml(aColor) : '';
+  const bDot = bColor ? teamDotHtml(bColor) : '';
+  return `<div class="wpick-block"><div class="wpick-sides"><div class="wpick-side">${aDot}${escapeHtml(aLabel)}${playerStrokeNoteHtml(aName, hole)}</div><div class="wpick-side">${bDot}${escapeHtml(bLabel)}${playerStrokeNoteHtml(bName, hole)}</div></div>${winnerButtonsHtml(field, val, aLabel, bLabel, extraBtnHtml, aColor, bColor, ` Hole ${hole}`)}</div>`;
+}
+
+// ---- "Enter Match Winner" mode: one person per team declares each 9's (or
+// each Match Play pairing's) overall outcome directly, with no hole-by-hole
+// entry at all. Implemented without any backend/schema change: picking a
+// winner just writes that same value across every hole in the segment's
+// 9-hole range through the existing per-hole Winner/BestBallWinner/
+// MP#Winner fields, then saves through the same saveMatchScores endpoint
+// hole-by-hole entry already uses â€” every existing tally/status/scorecard
+// helper reads the result the same way either way, no matter how it got
+// entered.
+let scEntryMode = 'holebyhole'; // 'holebyhole' | 'matchwinner' â€” page-level UI choice, not saved anywhere
+// Re-renders whichever entry view is currently selected, for a match already
+// known to be picked/unlocked/unlocked-for-editing â€” used both by the
+// top-level dispatcher (renderScoringUI) and by anything (like a verified
+// save) that needs to refresh the visible entry UI without redoing the
+// PIN/day-lock checks that got it on screen in the first place.
+function renderCurrentEntryView(day, matchNum) {
+  if (scEntryMode === 'matchwinner') {
+    renderMatchWinnerMode(day, matchNum);
+  } else {
+    renderHoleByHole(day, matchNum);
+  }
+}
+function scModeToggleHtml() {
+  return `
+    <p class="sc-intro-label">2. Choose whether you want to enter hole-by-hole scores or just the match winner.</p>
+    <button type="button" class="view-toggle-btn ${scEntryMode === 'holebyhole' ? 'active' : ''}" onclick="setScEntryMode('holebyhole')">Hole-by-Hole</button>
+    <button type="button" class="view-toggle-btn ${scEntryMode === 'matchwinner' ? 'active' : ''}" onclick="setScEntryMode('matchwinner')">Enter Match Winner</button>
+  `;
+}
+function setScEntryMode(mode) {
+  if (scEntryMode === mode) return;
+  scEntryMode = mode;
+  const day = document.getElementById('scDay').value;
+  const matchNum = document.getElementById('scMatch').value;
+  renderScoringUI(day, matchNum);
+}
+// Returns 'A' / 'B' / 'Half' / some other sentinel (e.g. 'Conceded') if every
+// hole in the range already carries that exact same value, blank ('' -> null)
+// if none of them are entered yet, or null if the holes are a genuine mix
+// (real hole-by-hole progress) â€” which is exactly the case worth warning
+// about before this mode overwrites it.
+function isSegmentUniform(field, startHole, endHole) {
+  let val = null;
+  for (let h = startHole; h <= endHole; h++) {
+    const v = (currentHoles[h - 1] || {})[field] || '';
+    if (h === startHole) { val = v; continue; }
+    if (v !== val) return null;
+  }
+  return val || null;
+}
+function segmentHasAnyEntry(field, startHole, endHole) {
+  for (let h = startHole; h <= endHole; h++) {
+    if ((currentHoles[h - 1] || {})[field]) return true;
+  }
+  return false;
+}
+// Applies a direct match-winner pick across an entire 9-hole segment. Tapping
+// the pick that's already set for the whole segment clears it back to blank
+// (an undo, mirroring the per-hole pick buttons' own toggle-off behavior);
+// tapping anything else overwrites the whole segment â€” with a confirmation
+// first if there's any existing entry there, real hole-by-hole progress
+// included, so a scorekeeper can't lose that work with one stray tap.
+function pickMatchWinner(day, matchNum, field, startHole, endHole, value) {
+  const current = isSegmentUniform(field, startHole, endHole);
+  if (current === value) {
+    if (!confirm(`Clear this pick and go back to no result for holes ${startHole}â€“${endHole}?`)) return;
+    for (let h = startHole; h <= endHole; h++) { if (currentHoles[h - 1]) currentHoles[h - 1][field] = ''; }
+  } else {
+    if (segmentHasAnyEntry(field, startHole, endHole)) {
+      if (!confirm(`Holes ${startHole}â€“${endHole} already have scores entered for this segment. Overwrite them all with this pick?`)) return;
+    }
+    for (let h = startHole; h <= endHole; h++) { if (currentHoles[h - 1]) currentHoles[h - 1][field] = value; }
+  }
+  saveCurrentMatch(day, matchNum, currentHoles);
+  renderScoringUI(day, matchNum);
+}
+function matchWinnerBlockHtml(field, startHole, endHole, label, aLabel, bLabel, aColor, bColor) {
+  const current = isSegmentUniform(field, startHole, endHole);
+  const hasAnyEntry = segmentHasAnyEntry(field, startHole, endHole);
+  const noteHtml = (current === 'A' || current === 'B' || current === 'Half')
+    ? `<span class="hint">Currently set: ${current === 'Half' ? 'Tie' : escapeHtml(current === 'A' ? aLabel : bLabel)} for the whole 9</span>`
+    : hasAnyEntry
+      ? `<span class="hint" style="color:#b8860b; font-weight:600;">This 9 already has scores entered â€” picking a winner below will overwrite them</span>`
+      : `<span class="hint">Not yet entered</span>`;
+  return `
+    <div class="wpick-block mw-segment-block" data-field="${escapeHtml(field)}" data-start="${startHole}" data-end="${endHole}">
+      <div class="hbh-seglabel">${escapeHtml(label)}</div>
+      ${winnerButtonsHtml(field, current || '', aLabel, bLabel, '', aColor, bColor)}
+      <div style="margin-top:4px;">${noteHtml}</div>
+    </div>
+  `;
+}
+function renderMatchWinnerMode(day, matchNum) {
+  const wrap = document.getElementById('scGridWrap');
+  const pairingRow = pairings[day].find((r) => String(r.MatchNum) === String(matchNum));
+  const names = teamNames();
+  const colors = teamColors();
+  let blocksHtml;
+  if (day === '2') {
+    blocksHtml =
+      matchWinnerBlockHtml('BestBallWinner', 1, 9, 'Front 9: Best Ball', teamWinLabel(names.A), teamWinLabel(names.B), colors.A, colors.B) +
+      matchWinnerBlockHtml('MP1Winner', 10, 18, `Back 9: Match Play â€” ${lastNameOrUnassigned(pairingRow.MP1_TeamA)} vs ${lastNameOrUnassigned(pairingRow.MP1_TeamB)}`, lastNameOrUnassigned(pairingRow.MP1_TeamA), lastNameOrUnassigned(pairingRow.MP1_TeamB), colors.A, colors.B) +
+      matchWinnerBlockHtml('MP2Winner', 10, 18, `Back 9: Match Play â€” ${lastNameOrUnassigned(pairingRow.MP2_TeamA)} vs ${lastNameOrUnassigned(pairingRow.MP2_TeamB)}`, lastNameOrUnassigned(pairingRow.MP2_TeamA), lastNameOrUnassigned(pairingRow.MP2_TeamB), colors.A, colors.B);
+  } else {
+    blocksHtml =
+      matchWinnerBlockHtml('Winner', 1, 9, "Front 9: Captain's Choice", teamWinLabel(names.A), teamWinLabel(names.B), colors.A, colors.B) +
+      matchWinnerBlockHtml('Winner', 10, 18, 'Back 9: Modified Alternate Shot', teamWinLabel(names.A), teamWinLabel(names.B), colors.A, colors.B);
+  }
+  // Shown for context even though this mode never navigates hole by hole â€”
+  // matches the same line in Hole-by-Hole mode (see renderHoleByHole).
+  const startHoleText = pairingRow && pairingRow.StartHole ? escapeHtml(String(pairingRow.StartHole)) : null;
+  wrap.innerHTML = `
+    <p class="sc-intro-label">3. Pick each 9's overall winner below.</p>
+    ${startHoleText ? `<p class="hint" style="font-weight:600; margin:0 0 4px;">Your match is starting on Hole <span class="start-hole-badge">${startHoleText}</span></p>` : ''}
+    <p class="hint" style="margin:0 0 8px;">No need to enter every hole â€” saves immediately when you tap a pick.</p>
+    ${acceptResultsBannerHtml(day, matchNum, pairingRow, currentHoles)}
+    ${blocksHtml}
+  `;
+  wrap.querySelectorAll('.mw-segment-block .wpick-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const block = btn.closest('.mw-segment-block');
+      pickMatchWinner(day, matchNum, block.dataset.field, parseInt(block.dataset.start, 10), parseInt(block.dataset.end, 10), btn.dataset.wval);
+    });
+  });
+  renderStatusLines(day, matchNum, pairingRow);
+}
+
+// What color (if any) a hole's dot should show, based on who's currently
+// picked to win it â€” not its save state, which is tracked separately. Day 1
+// and Day 2's front 9 (holes 0-8, 0-based) have a single result field, so
+// this is a direct lookup. Day 2's back 9 (holes 9-17) runs two separate
+// Individual Match Play matchups at once (MP1Winner, MP2Winner) that can
+// have different winners on the same hole â€” when they agree, one solid
+// color; when they disagree, a diagonal split so neither result is hidden;
+// when only one of the two has been entered so far, that one's color alone.
+function holeResultColor(day, idx) {
+  const holeRow = currentHoles[idx];
+  if (!holeRow) return null;
+  const colors = teamColors();
+  const colorFor = (v) => (v === 'A' ? colors.A : v === 'B' ? colors.B : v === 'Half' ? 'var(--half)' : null);
+  if (day === '2' && idx >= 9) {
+    const c1 = colorFor(holeRow.MP1Winner);
+    const c2 = colorFor(holeRow.MP2Winner);
+    if (c1 && c2) return c1 === c2 ? c1 : `linear-gradient(135deg, ${c1} 50%, ${c2} 50%)`;
+    return c1 || c2 || null;
+  }
+  const field = day === '2' ? 'BestBallWinner' : 'Winner';
+  return colorFor(holeRow[field]);
+}
+
+// Compact 18-dot map of this match's holes â€” click any dot to jump there,
+// same as the dropdown. Once a hole has a winner (or Tie) picked, its dot is
+// filled with that team's color (see holeResultColor above); a hole with
+// nothing entered yet stays plain grey. Independently, the border shows
+// whether that pick is confirmed saved: dashed/amber for entered-but-not-
+// yet-confirmed (still mid-autosave-debounce, or a save attempt errored),
+// solid for confirmed in the sheet as of the last load or successful save.
+// That's what actually answers "did that stick" at a glance, rather than
+// only the one-line indicator up top which only reflects the very last save
+// attempt.
+function holeCompletionStripHtml(day, matchNum) {
+  const dots = Array.from({ length: 18 }, (_, i) => {
+    const state = holeSaveState(day, matchNum, i);
+    const current = i === scHoleIndex ? ' hbh-progress-current' : '';
+    const resultColor = holeResultColor(day, i);
+    const decidedCls = resultColor ? ' hbh-progress-decided' : '';
+    const style = resultColor ? ` style="background:${resultColor};"` : '';
+    return `<div class="hbh-progress-dot hbh-progress-${state}${decidedCls}${current}"${style} data-hole-idx="${i}" title="Hole ${i + 1}${state === 'saved' ? ' â€” saved' : state === 'unsaved' ? ' â€” entered, not yet confirmed saved' : ' â€” not entered'}">${i + 1}</div>`;
+  });
+  return `<div class="hbh-progress-strip">${dots.join('')}</div>`;
+}
+
+// One hole at a time â€” just this match's players/teams, big touch-friendly
+// tap targets, no horizontal scrolling. The nav row (â€¹ and the hole
+// dropdown) sits above the pick buttons; the "Save and move to hole N"
+// button rides on the same line as the last (or only) winner-pick row so
+// all four buttons read as one unit. Picking a result never moves you on
+// by itself â€” only that explicit button does, so you can review a hole
+// before committing to the next one. Prev (â€¹) and the dropdown just
+// navigate without forcing a save first.
+function renderHoleByHole(day, matchNum) {
+  const wrap = document.getElementById('scGridWrap');
+  const pairingRow = pairings[day].find((r) => String(r.MatchNum) === String(matchNum));
+  const names = teamNames();
+  const colors = teamColors();
+  const h = scHoleIndex + 1; // 1-based hole number
+  const nextH = (h % 18) + 1; // wraps 18 -> 1, same as stepHole(1)
+  const holeRow = currentHoles[scHoleIndex];
+  const segLabelPlain = h <= 9
+    ? (day === '2' ? 'Best Ball (front 9)' : "Captain's Choice (front 9)")
+    : (day === '2' ? 'Individual Match Play (back 9)' : 'Modified Alternate Shot (back 9)');
+  // On the very first hole of a new segment (hole 1 or hole 10 â€” the turn),
+  // call out the format change explicitly rather than just naming it, since
+  // that's the one moment a scorekeeper might not realize the rules just
+  // switched (e.g. Captain's Choice giving way to Modified Alternate Shot).
+  const segLabel = (h === 1 || h === 10) ? `You are now playing ${segLabelPlain}` : segLabelPlain;
+  const saveBtnHtml = `<button type="button" class="hbh-save-next" onclick="saveAndAdvance('${day}', '${matchNum}')">Save now and move to hole ${nextH}</button>`;
+  // Day 2 Individual Match Play (back 9) only: one Save covers both MP1 and
+  // MP2 at once (they're saved together, same as every other segment), so
+  // its own label says so explicitly rather than reading like it only
+  // covers the matchup it's visually closest to.
+  const saveBtnHtmlBothMatches = `<button type="button" class="hbh-save-next" onclick="saveAndAdvance('${day}', '${matchNum}')">Save results for both matches now and move to hole ${nextH}</button>`;
+  // The dropdown just below already jumps straight to this match's own Start
+  // Hole (see onScMatchSelected) â€” this line just says so in plain words,
+  // for anyone who'd otherwise wonder why it's not showing hole 1.
+  const startHoleText = pairingRow && pairingRow.StartHole ? escapeHtml(String(pairingRow.StartHole)) : null;
+
+  let blocksHtml;
+  if (day === '2') {
+    if (h <= 9) {
+      blocksHtml = teamWinnerBlockHtml('BestBallWinner', holeRow, h, teamWinLabel(names.A), teamWinLabel(names.B), saveBtnHtml, colors.A, colors.B);
+    } else {
+      // Both matchups render with the same 3-button row (no extra button on
+      // either one), so MP1 and MP2 look identical â€” the save button gets
+      // its own centered line below the second matchup instead, labeled to
+      // say it covers both matches since it's not obviously tied to just
+      // the one it sits under.
+      blocksHtml = matchupWinnerBlockHtml('MP1Winner', holeRow, h, pairingRow.MP1_TeamA, pairingRow.MP1_TeamB, null, colors.A, colors.B)
+        + matchupWinnerBlockHtml('MP2Winner', holeRow, h, pairingRow.MP2_TeamA, pairingRow.MP2_TeamB, null, colors.A, colors.B)
+        + `<div class="hbh-save-standalone">${saveBtnHtmlBothMatches}</div>`;
+    }
+  } else {
+    blocksHtml = teamWinnerBlockHtml('Winner', holeRow, h, teamWinLabel(names.A), teamWinLabel(names.B), saveBtnHtml, colors.A, colors.B);
+  }
+
+  // A mirror of this one match's Scoreboard â†’ All Match Scorecards entry,
+  // right here on the entry screen â€” reads straight off `currentHoles`, the
+  // same in-memory data the pick buttons and status lines use, so it
+  // updates the instant you tap something rather than only after a save.
+  const { segs: mirrorSegs, segNames: mirrorSegNames } = segmentInfoFromHoles(day, pairingRow, currentHoles);
+  const mirrorScorecardHtml = `
+    <div class="hbh-mirror-scorecard">
+      <div class="hbh-mirror-title">This Match's Scorecard</div>
+      ${scorecardProgRowsHtml(day, pairingRow, currentHoles, mirrorSegs, mirrorSegNames)}
+    </div>
+  `;
+
+  // If a segment tapped into "decided, but holes still to enter" earlier and
+  // hasn't been resolved (Concede or Continue Playing) yet, show the banner
+  // on every render of this match â€” not just the one where it first
+  // triggered â€” so it isn't easy to miss by navigating to a different hole
+  // in the meantime. Re-checked against live data each render, so if the
+  // segment somehow becomes undecided again (a pick toggled back off) the
+  // banner quietly clears itself instead of lingering stale.
+  let concedeBannerHtml = '';
+  if (!concedeEnabled()) {
+    // Feature turned off in Settings â€” never show it, and clear out any
+    // pending banner from before it was turned off (e.g. mid-round) so a
+    // stale one can't reappear if it's switched back on later without this
+    // match's outcome changing again first.
+    concedeBannerFor = null;
+  } else if (concedeBannerFor && concedeBannerFor.day === day && String(concedeBannerFor.matchNum) === String(matchNum)) {
+    const segResult = segmentResultForField(day, concedeBannerFor.field, concedeBannerFor.hole, pairingRow, currentHoles);
+    if (segResult.clinched && !segResult.final) {
+      const leaderName = segResult.leader === 'A' ? names.A : segResult.leader === 'B' ? names.B : '';
+      concedeBannerHtml = `
+        <div class="concede-banner">
+          <div class="concede-banner-title">Match outcome determined. Concede or continue playing?</div>
+          <div class="concede-banner-detail">${escapeHtml(leaderName)} ${escapeHtml(segResult.text)}</div>
+          <div class="concede-banner-actions">
+            <button type="button" class="concede-btn concede-yes" onclick="concedeSegment('${day}', '${matchNum}', '${concedeBannerFor.field}')">Concede</button>
+            <button type="button" class="concede-btn concede-no" onclick="dismissConcedeBanner('${day}', '${matchNum}')">Continue Playing</button>
+          </div>
+        </div>
+      `;
+    } else {
+      concedeBannerFor = null;
+    }
+  }
+
+  wrap.innerHTML = `
+    <p class="sc-intro-label">3. Select Winner (or Tie) below and advance to the next hole.</p>
+    ${startHoleText ? `<p class="hint" style="font-weight:600; margin:0 0 8px;">Your match is starting on Hole <span class="start-hole-badge">${startHoleText}</span></p>` : ''}
+    <div class="hbh-nav">
+      <button type="button" onclick="stepHole(-1)">â€¹</button>
+      <select id="hbhHoleSelect" onchange="jumpToHole(this.value)">
+        ${Array.from({ length: 18 }, (_, i) => {
+          const p = parForHole(i + 1);
+          return `<option value="${i}" ${i === scHoleIndex ? 'selected' : ''}>Hole ${i + 1}${p ? ` (Par ${escapeHtml(String(p))})` : ''}</option>`;
+        }).join('')}
+      </select>
+    </div>
+    ${holeCompletionStripHtml(day, matchNum)}
+    ${concedeBannerHtml}
+    ${acceptResultsBannerHtml(day, matchNum, pairingRow, currentHoles)}
+    <div class="hbh-seglabel">${escapeHtml(segLabel)}</div>
+    ${blocksHtml}
+    <p class="hint" style="margin-top:10px;">Results still autosave a couple seconds after your last tap, or hit "Save now and move to hole ${nextH}" to save right away and move on. On a shotgun start, jump straight to whichever hole your group just finished â€” Prev and the dropdown just navigate, they don't move any faster than that. The row of hole numbers above shows what's actually confirmed: grey means nothing's entered yet; once a hole has a winner (or Tie), its number fills with that team's color â€” a dashed border means it's entered here but not yet confirmed saved, a solid border means it's saved â€” tap any number to jump to that hole.</p>
+    ${mirrorScorecardHtml}
+  `;
+
+  wrap.querySelectorAll('.hbh-progress-dot').forEach((dot) => {
+    dot.addEventListener('click', () => jumpToHole(dot.dataset.holeIdx));
+  });
+
+  wrap.querySelectorAll('.wpick-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const field = btn.dataset.wfield;
+      const val = btn.dataset.wval;
+      const before = segmentResultForField(day, field, h, pairingRow, currentHoles);
+      const current = currentHoles[scHoleIndex][field];
+      // Tapping the already-selected choice clears it back to "not entered".
+      currentHoles[scHoleIndex][field] = current === val ? '' : val;
+      const after = segmentResultForField(day, field, h, pairingRow, currentHoles);
+      // Newly clinched (wasn't decided before this tap, is now, with holes
+      // still left blank) â€” surface the Concede-or-continue banner. Already
+      // being clinched before this tap doesn't re-trigger it (so re-tapping
+      // other holes in an already-decided segment doesn't keep re-showing
+      // it), and un-clinching it (toggling a pick back off) clears it.
+      if (after.clinched && !after.final) {
+        if (!before.clinched && concedeEnabled()) concedeBannerFor = { day, matchNum, field, hole: h };
+      } else if (concedeBannerFor && concedeBannerFor.day === day && String(concedeBannerFor.matchNum) === String(matchNum) && concedeBannerFor.field === field) {
+        concedeBannerFor = null;
+      }
+      renderHoleByHole(day, matchNum);
+      renderStatusLines(day, matchNum, pairingRow);
+      scheduleAutosave(day, matchNum);
+    });
+  });
+
+  renderStatusLines(day, matchNum, pairingRow);
+}
+
+// "Continue Playing" â€” just dismiss the banner, no other side effects; the
+// scorer keeps entering real results as normal.
+function dismissConcedeBanner(day, matchNum) {
+  concedeBannerFor = null;
+  renderHoleByHole(day, matchNum);
+}
+
+// "Concede" â€” fills every not-yet-entered hole in the conceded segment with
+// a 'Conceded' sentinel (the same Winner/BestBallWinner/MP1Winner/MP2Winner
+// column the real picks live in, so no schema change and every existing
+// tally/display helper handles it via normalizeWinner), saves it, and moves
+// on. A front-9 segment (Day 1 Captain's Choice, or Day 2 Best Ball) jumps
+// ahead to hole 10 to start the next segment; a back-9 segment (Day 1
+// Modified Alt Shot, or either Day 2 Match Play sub-match) just stops where
+// it is â€” it's either the day's last segment, or (Day 2 back 9) the sibling
+// Match Play sub-match is still being played on these same holes.
+function concedeSegment(day, matchNum, field) {
+  const isFrontNine = day === '2' ? field === 'BestBallWinner' : !(concedeBannerFor && concedeBannerFor.hole > 9);
+  const startHole = isFrontNine ? 1 : 10;
+  const endHole = isFrontNine ? 9 : 18;
+  for (let h = startHole; h <= endHole; h++) {
+    const row = currentHoles[h - 1];
+    if (row && !row[field]) row[field] = 'Conceded';
+  }
+  concedeBannerFor = null;
+  saveCurrentMatch(day, matchNum, currentHoles);
+  if (isFrontNine) {
+    jumpToHole(9); // hole 10 (0-based index 9) â€” start of the next segment
+  } else {
+    renderHoleByHole(day, matchNum);
+  }
+}
+
+// The nav row's primary action â€” saves whatever's on screen right now
+// (bypassing the autosave debounce) and then moves ahead to the next hole,
+// wrapping 18 -> 1 same as stepHole(1).
+function saveAndAdvance(day, matchNum) {
+  saveCurrentMatch(day, matchNum, currentHoles);
+  stepHole(1);
+}
+
+// Wraps 18 -> 1 and 1 -> 18 rather than stopping at the ends â€” a shotgun
+// group finishing on hole 18 naturally continues into hole 1 next, and the
+// format flips there (front 9 <-> back 9), which the heading above already
+// makes clear.
+function stepHole(dir) {
+  scHoleIndex = (scHoleIndex + dir + 18) % 18;
+  const day = document.getElementById('scDay').value;
+  const matchNum = document.getElementById('scMatch').value;
+  renderHoleByHole(day, matchNum);
+}
+function jumpToHole(idx) {
+  scHoleIndex = parseInt(idx, 10) || 0;
+  const day = document.getElementById('scDay').value;
+  const matchNum = document.getElementById('scMatch').value;
+  renderHoleByHole(day, matchNum);
+}
+
+function scheduleAutosave(day, matchNum) {
+  setSaveIndicator('saving', 'Savingâ€¦');
+  const key = day + '_' + matchNum;
+  clearTimeout(saveTimers[key]);
+  // Capture the array reference now, not just the day/matchNum. Further edits
+  // to this same match before the timer fires keep mutating this same array
+  // (so the save 1.5s from now still includes them) â€” but if you switch to a
+  // different match, `currentHoles` gets reassigned to a new array for that
+  // match, and this timer's captured reference is unaffected by that, so it
+  // still saves this match's own data, not whatever's now on screen.
+  const holesSnapshot = currentHoles;
+  saveTimers[key] = setTimeout(() => {
+    delete saveTimers[key];
+    saveCurrentMatch(day, matchNum, holesSnapshot);
+  }, 1500);
+}
+function setSaveIndicator(cls, text) {
+  const el = document.getElementById('saveIndicator');
+  el.className = 'save-indicator ' + cls;
+  el.textContent = text;
+}
+// Always called with explicit day/matchNum/holes â€” by a debounced autosave
+// (see scheduleAutosave) or by the per-hole "Save now and move to hole N"
+// button â€” so it always saves the specific match/data it was scheduled for,
+// regardless of what's currently selected, and only touches the visible
+// Saving/Saved indicator if that same match still happens to be the one on
+// screen. The day/matchNum/holes fallbacks below (reading straight off the
+// dropdowns/currentHoles) are just defensive â€” nothing currently calls this
+// without arguments â€” in case something ever does again.
+//
+// Two safety nets on top of the original single attempt:
+//  - a transient failure (network hiccup, a timeout, or a save that posted
+//    but didn't verify) retries automatically, with a short backoff, before
+//    giving up â€” so one blip mid-round doesn't permanently lose an entry
+//    behind a small error indicator nobody happens to notice.
+//  - if this SAME match gets saved again (autosave firing, "Save now", or a
+//    retry) while an earlier save for it is still talking to the server,
+//    this doesn't fire a second overlapping request â€” their responses could
+//    land out of order and let a stale one overwrite what the newer one just
+//    confirmed. The newer snapshot is queued instead and sent the moment the
+//    in-flight one finishes, so no edit is ever silently dropped.
+async function saveCurrentMatch(day, matchNum, holes) {
+  if (day === undefined) day = document.getElementById('scDay').value;
+  if (matchNum === undefined) matchNum = document.getElementById('scMatch').value;
+  if (holes === undefined) holes = currentHoles;
+  if (!matchNum) return;
+  const key = day + '_' + matchNum;
+  clearTimeout(saveTimers[key]);
+  delete saveTimers[key];
+
+  if (inFlightSaves[key]) {
+    queuedSaves[key] = { day, matchNum, holes };
+    return;
+  }
+  inFlightSaves[key] = true;
+  try {
+    await saveCurrentMatchNow_(day, matchNum, holes, key);
+  } finally {
+    delete inFlightSaves[key];
+    const queued = queuedSaves[key];
+    if (queued) {
+      delete queuedSaves[key];
+      saveCurrentMatch(queued.day, queued.matchNum, queued.holes);
+    }
+  }
+}
+
+async function saveCurrentMatchNow_(day, matchNum, holes, key) {
+  const prevHoles = lastSavedHolesByMatch[key]; // snapshot from before this save, for checkPlacardPickup below
+  const isCurrentlyViewed = () => String(document.getElementById('scDay').value) === String(day) && String(document.getElementById('scMatch').value) === String(matchNum);
+  if (isCurrentlyViewed()) setSaveIndicator('saving', 'Savingâ€¦');
+  const maxAttempts = 3;
+  let lastErrorText = 'Network error';
+  let permanentFailure = false; // e.g. the day is locked â€” retrying later won't help
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      const res = await apiPost('saveMatchScores', { day, matchNum, holes: JSON.stringify(holes), source: getAdminUnlocked() ? ('Admin' + (getAdminName() ? ': ' + getAdminName() : '')) : 'Scorekeeper' });
+      if (!res.success) {
+        lastErrorText = res.error || 'Save failed';
+        if (/locked/i.test(lastErrorText)) { permanentFailure = true; break; }
+      } else if (holesMatchServerRows(day, holes, res.data)) {
+        // Don't just trust "success" from the API call â€” check what the sheet
+        // actually ended up holding (returned right after the write) matches
+        // what we sent, so a save that silently didn't stick shows as an error
+        // here and now instead of only surfacing later as "the hole came back
+        // blank."
+        lastSavedHolesByMatch[key] = cloneHoles(holes);
+        clearPendingSave_(key);
+        checkPlacardPickup(day, matchNum, prevHoles, holes);
+        if (isCurrentlyViewed()) { setSaveIndicator('saved', 'Saved âœ“'); renderCurrentEntryView(day, matchNum); }
+        return;
+      } else {
+        lastErrorText = 'Save didnâ€™t verify â€” try again';
+      }
+    } catch (err) {
+      lastErrorText = 'Network error';
+    }
+    if (attempt < maxAttempts) await new Promise((r) => setTimeout(r, 600 * attempt));
+  }
+  if (permanentFailure) {
+    clearPendingSave_(key);
+    if (isCurrentlyViewed()) setSaveIndicator('error', lastErrorText);
+    return;
+  }
+  // Couldn't reach the server (no signal, timeout, â€¦). Keep the newest
+  // snapshot on this device â€” it survives closing the page â€” and keep
+  // retrying in the background until it goes through.
+  markPendingSave_(key, day, matchNum, holes);
+  if (isCurrentlyViewed()) setSaveIndicator('error', 'Not sent yet â€” will keep retrying');
+}
+
+// ---- unsynced-score queu6Vu7FGW5FW‡Ev—F„æÖR‡6VrÂæÖRÂ$æÖR’°¢–b‡6VræÆVFW"ÓÒtrbb6VræÆVFW"ÓÒt"r’&WGW&â6VrçFW‡C°¢6öç7BÆVDæÖRÒ6VræÆVFW"ÓÓÒtròæÖR¢$æÖS°¢&WGW&â6VrçFW‡Bç&WÆ6R‚ò…ÆB²W’òÂG¶ÆVDæÖWÒC“°§Ğ¢òòF†R6öÆ÷&VB–ÆÂ'’—G6VÆb†Rærâ%7FWv'B²Ff—2"W"’(	B6ÖRÆöö²0¢òòF†RÆ—fR66÷&–ær7FGW2Æ–æW2Â&WW6VBç—v†W&R6VvÖVçBw27W'&Vç@¢òòÆVFW"öÖ&v–âæVVG2Fò&RæÖVB&F†W"F†âöæÇ’6öÆ÷"Ö6öFVC¢F†P¢òòÆVFW&&ö&Bw2W"×6VvÖVçB&FvW2ÂF†RÖF6‚66÷&V6&G2&öw&W76–öâ&÷w2À¢òòæBF†RÖ—'&÷&VB66÷&V6&BöâF†RÆ—fR66÷&–ærvRà¦gVæ7F–öâ6Vu7FGW4&FvT‡FÖÂ‡6VrÂæÖRÂ$æÖR’°¢6öç7B6Ç2Ò6VræÆVFW"ÓÓÒtròvr¢6VræÆVFW"ÓÓÒt"ròv"r¢6VræÆVFW"ÓÓÒt†Æbròv†Æbr¢wVæF–ærs°¢6öç7BFW‡BÒ6Vu7FGW5FW‡Ev—F„æÖR‡6VrÂæÖRÂ$æÖR“°¢òòFVÒô"&FvW26†÷rF†BFVÒw2÷vâ6öæf–wW&VB6öÆ÷"‡6WB–â6WGF–æw2¢òò–ç7FVBöbf—†VBw&VVâ÷&VB(	B†Æb‡F–R’æBVæF–ær7F’F†V—"W7VÀ¢òòæWWG&Â6öÆ÷'2f–F†R5526Æ76W2ÆöæRÂ6–æ6RæV—F†W"&VÆöæw2FòFVÒà¢6öç7B6öÆ÷'2ÒFVÔ6öÆ÷'2‚“°¢6öç7B7G–ÆRÒ6Ç2ÓÓÒvrò7G–ÆSÒ&&6¶w&÷VæC¢G¶W66T‡FÖÂ†6öÆ÷'2ä—Ó²&¢6Ç2ÓÓÒv"rò7G–ÆSÒ&&6¶w&÷VæC¢G¶W66T‡FÖÂ†6öÆ÷'2ä"—Ó²&¢rs°¢&WGW&âÇ7â6Æ73Ò'7FGW2Ö&FvRG¶6Ç7Ò"G·7G–ÆWÓâG¶W66T‡FÖÂ‡FW‡B—ÓÂ÷7ãæ°§Ğ¢òòöæR6ö×7B&FvRW"6VvÖVçB†Rærâ$6F–âw26†ö–6S¢f–æÂ(	B7FWv'B°¢òòFf—2"W"’Â7F6¶VB–âF†RÆVFW&&ö&B&÷rw2Ö–FFÆR$ÖF6‚"6öÇVÖâà¦gVæ7F–öâÆ'…6Vt&FvT‡FÖÂ†Æ&VÂÂ6VrÂæÖRÂ$æÖR’°¢&WGW&âÆF—b6Æ73Ò&Æ'‚×6Vr#ãÇ7â6Æ73Ò&Æ'‚×6VrÖÆ&VÂ#âG¶W66T‡FÖÂ†Æ&VÂ—Ó£Â÷7ãâG·6Vu7FGW4&FvT‡FÖÂ‡6VrÂæÖRÂ$æÖR—ÓÂöF—cæ°§Ğ¢òòöæR6–FRw2ö–çG26öÇVÖâ27F6²Æ–æ–ærWv—F‚F†R6VvÖVçB&FvW2æW‡@¢òòFò—B(	BÆ–æRW"6VvÖVçB†&Ææ²F6‚VçF–ÂF†B6VvÖVçB—2f–æÂÂ6ğ¢òò&æ÷BFV6–FVB–WB"æWfW"Æöö·2Æ–¶R#ö–çG2"’ÂF†Vâ&öÆBF÷FÂÆ–æP¢òò6W&FVB'’'VÆRÂÖF6†–ærF†Rw&æBF÷FÂ&÷rBF†R&÷GFöÒöbF†P¢òòF&ÆRà¦gVæ7F–öâÆ'…G57F6´‡FÖÂ‡6Vw2Â6–FRÂF÷FÂ’°¢6öç7B6VtÆ–æW2Ò6Vw2æÖ‚‡2’ÓâÆF—b6Æ73Ò&Æ'‚×G2×6Vr#âG·2æf–æÂòf÷&ÖEG2‡2çö–çG5·6–FUÒ’¢rfæF6ƒ²wÓÂöF—cæ’æ¦ö–â‚rr“°¢&WGW&âG·6VtÆ–æW7ÓÆF—b6Æ73Ò&Æ'‚×G2×F÷FÂ#âG¶f÷&ÖEG2‡F÷FÂ—ÓÂöF—cæ°§Ğ¢òò6ö×WFW26Vw2÷6VtÆ&VÇ2÷6VtæÖW2g&öÒâÇ&VG’Ö'V–ÇB‚Ö†öÆRw&–B(	@¢òò7Æ—B÷WBöbÖF6…6VvÖVçD–æfò&VÆ÷r6òF†R6ÖR6ö×WFF–öâ6â'Và¢òòF—&V7FÇ’öâF†RÆ—fR66÷&–ærvRw2÷vâ7W'&VçD†öÆW6‡6VP¢òò66÷&V6&E&öu&÷w4‡FÖÂw2W6R–â&VæFW$†öÆT'”†öÆR’v—F†÷WBæVVF–ær¢òò6W&FRfWF6‚öb6fVB66÷&W2(	B—B&VfÆV7G2F22F†W’†VâÂæ÷@¢òò§W7Bv†Bw2&VVâ6fVBâ6VtæÖW2—'2v—F‚6Vw2÷6VtÆ&VÇ2(	BF†R´×6–FP¢òòæÖRÂ"×6–FRæÖUÒFòW6Rv†VâæÖ–ærv†òw2Wà¦gVæ7F–öâ6VvÖVçD–æfôg&öÔ†öÆW2†F’Â&÷rÂ†öÆU&÷w2’°¢ÆWB6Vw2Â6VtÆ&VÇ2Â6VtæÖW3°¢–b†F’ÓÓÒs"r’°¢6Vw2Ò¶6ö×WFTF“$&W7D&ÆÂ‡&÷rÂ†öÆU&÷w2’Â6ö×WFTF“$ÖF6…Æ’‡&÷rÂ†öÆU&÷w2Â’Â6ö×WFTF“$ÖF6…Æ’‡&÷rÂ†öÆU&÷w2Â"•Ó°¢6VtÆ&VÇ2Ò²t&W7B&ÆÂrÂG¶æÖTÆ7D–æ—F–Â‡&÷räÕõFVÔ—Òg2G¶æÖTÆ7D–æ—F–Â‡&÷räÕõFVÔ"—ÖÂG¶æÖTÆ7D–æ—F–Â‡&÷räÕ%õFVÔ—Òg2G¶æÖTÆ7D–æ—F–Â‡&÷räÕ%õFVÔ"—ÖÓ°¢6VtæÖW2Ò°¢·—$æÖR‡&÷råFVÔõÂ&÷råFVÔõ"’Â—$æÖR‡&÷råFVÔ%õÂ&÷råFVÔ%õ"•ÒÀ¢¶æÖTÆ7D–æ—F–Â‡&÷räÕõFVÔ’ÂæÖTÆ7D–æ—F–Â‡&÷räÕõFVÔ"•ÒÀ¢¶æÖTÆ7D–æ—F–Â‡&÷räÕ%õFVÔ’ÂæÖTÆ7D–æ—F–Â‡&÷räÕ%õFVÔ"•ÒÀ¢Ó°¢ÒVÇ6R°¢6Vw2Ò¶6ö×WFTF“6VvÖVçB††öÆU&÷w2ÂÂ’’Â6ö×WFTF“6VvÖVçB††öÆU&÷w2ÂÂ‚•Ó°¢6VtÆ&VÇ2Ò²$6F–âw26†ö–6R"ÂtÖöF–f–VBÇFW&æFR6†÷BuÓ°¢6öç7B—$Ò—$æÖR‡&÷råFVÔõÂ&÷råFVÔõ"’Â—$"Ò—$æÖR‡&÷råFVÔ%õÂ&÷råFVÔ%õ"“°¢6VtæÖW2Òµ·—$Â—$%ÒÂ·—$Â—$%ÕÓ°¢Ğ¢&WGW&â²6Vw2Â6VtÆ&VÇ2Â6VtæÖW2Ó°§Ğ¢òòW"ÖÖF6‚6VvÖVçB'&V¶F÷vâÂ6†&VB'’F†RW"ÖF’ÆVFW&&ö&BæBF†P¢òòGvòF’F÷FÂw2F’Ö'’ÖF’F÷FÇ2(	B&WGW&ç2V6‚6VvÖVçBw2&W7VÇBÇW0¢òòF†BÖF6‚w2ö–çG2Âv—F†÷WBF÷V6†–ærF†RDôÒà¦gVæ7F–öâÖF6…6VvÖVçD–æfò†F’Â&÷rÂ66÷&W4'”ÖF6‚’°¢6öç7B†öÆU&÷w2Ò'V–ÆD†öÆTw&–B†F’Â&÷räÖF6„çVÒÂ66÷&W4'”ÖF6…·&÷räÖF6„çVÕÒÇÂµÒ“°¢6öç7B²6Vw2Â6VtÆ&VÇ2Â6VtæÖW2ÒÒ6VvÖVçD–æfôg&öÔ†öÆW2†F’Â&÷rÂ†öÆU&÷w2“°¢ÆWBG4ÒÂG4"Ò°¢6Vw2æf÷$V6‚‚‡2’Óâ²–b‡2æf–æÂ’²G4³Ò2çö–çG2ä²G4"³Ò2çö–çG2ä#²ÒÒ“°¢&WGW&â²†öÆU&÷w2Â6Vw2Â6VtÆ&VÇ2Â6VtæÖW2ÂG4ÂG4"Ó°§Ğ ¦7–æ2gVæ7F–öâÆöDÆVFW&&ö&Ef–Wr†F’’°¢6öç7B&W2Òv—BvWE66÷&W4f÷"†F’“°¢6öç7B66÷&W4'”ÖF6‚Ò·Ó°¢–b‡&W2ç7V66W72’&W2æFFæf÷$V6‚‚‡"’Óâ²‡66÷&W4'”ÖF6…·"äÖF6„çVÕÒÒ66÷&W4'”ÖF6…·"äÖF6„çVÕÒÇÂµÒ’çW6‚‡"“²Ò“° ¢6öç7BæÖW2ÒFVÔæÖW2‚“°¢ÆWBF÷FÄÒÂF÷FÄ"Ò°¢6öç7B&÷w4‡FÖÂÒ‡—&–æw5¶F•ÒÇÂµÒ’æÖ‚‡&÷r’Óâ°¢–b‚†5Æ–W'4Æ"‡&÷r’’°¢&WGW&âÇG#ãÇFB6öÇ7ãÒ#R"6Æ73Ò&Æ'‚×Vç6WB#äÖF6‚G¶W66T‡FÖÂ‡&÷räÖF6„çVÒ—Ò(	Bæ÷B6WBW–WCÂ÷FCãÂ÷G#æ°¢Ğ¢6öç7B²6Vw2Â6VtÆ&VÇ2Â6VtæÖW2ÂG4ÂG4"ÒÒÖF6…6VvÖVçD–æfò†F’Â&÷rÂ66÷&W4'”ÖF6‚“°¢F÷FÄ³ÒG4²F÷FÄ"³ÒG4#°¢òò6öÆ–B†–v†Æ–v‡BÂ–âF†BFVÒw2÷vâ6öÆ÷"Âöæ6RWfW'’6VvÖVçB–âF†P¢òòÖF6‚—2f–æÃ²Æ–v‡FW"F–çBöbF†R6ÖR6öÆ÷"§W7B6†÷w2v†òw0¢òò7W'&VçFÇ’†VBv†–ÆRF†RÖF6‚—27F–ÆÂ–â&öw&W72à¢6öç7BÆÄf–æÂÒ6Vw2æWfW'’‚‡2’Óâ2æf–æÂ“°¢6öç7B†VBÒG4âG4"Â$†VBÒG4"âG4°¢6öç7BÆVD6Æ74Ò†VBò†ÆÄf–æÂòvÆ'‚Öf–æÂÖÆVBÖr¢vÆ'‚ÖÆVBÖr’¢rs°¢6öç7BÆVD6Æ74"Ò$†VBò†ÆÄf–æÂòvÆ'‚Öf–æÂÖÆVBÖ"r¢vÆ'‚ÖÆVBÖ"r’¢rs°¢6öç7BF–VD6Æ72Ò‚†VBbb$†VBbbÆÄf–æÂ’òvÆ'‚×F–VBr¢rs°¢6öç7B—$ÒG¶æÖTÆ7D–æ—F–Â‡&÷råFVÔõ—Ò²G¶æÖTÆ7D–æ—F–Â‡&÷råFVÔõ"—Ö°¢6öç7B—$"ÒG¶æÖTÆ7D–æ—F–Â‡&÷råFVÔ%õ—Ò²G¶æÖTÆ7D–æ—F–Â‡&÷råFVÔ%õ"—Ö°¢6öç7B6Vt&FvW2Ò6Vw2æÖ‚‡2Â’’ÓâÆ'…6Vt&FvT‡FÖÂ‡6VtÆ&VÇ5¶•ÒÂ2Â6VtæÖW5¶•Õ³ÒÂ6VtæÖW5¶•Õ³Ò’’æ¦ö–â‚rr“°¢&WGW&âÇG#à¢ÇFB6Æ73Ò&Æ'‚×G2G¶ÆVD6Æ74ÒG·F–VD6Æ77Ò#âG¶Æ'…G57F6´‡FÖÂ‡6Vw2ÂtrÂG4—ÓÂ÷FCà¢ÇFB6Æ73Ò&Æ'‚×—"G¶ÆVD6Æ74ÒG·F–VD6Æ77Ò#ãÆF—b6Æ73Ò&Æ'‚ÖæÖW2#âG¶W66T‡FÖÂ‡—$—ÓÂöF—cãÆF—b6Æ73Ò&Æ'‚ÖÖF6†çVÒ#äÖF6‚G¶W66T‡FÖÂ‡&÷räÖF6„çVÒ—ÓÂöF—cãÂ÷FCà¢ÇFB6Æ73Ò&Æ'‚ÖÖF6‚#âG·6Vt&FvW7ÓÂ÷FCà¢ÇFB6Æ73Ò&Æ'‚×—"G¶ÆVD6Æ74'ÒG·F–VD6Æ77Ò#ãÆF—b6Æ73Ò&Æ'‚ÖæÖW2#âG¶W66T‡FÖÂ‡—$"—ÓÂöF—cãÆF—b6Æ73Ò&Æ'‚ÖÖF6†çVÒ#äÖF6‚G¶W66T‡FÖÂ‡&÷räÖF6„çVÒ—ÓÂöF—cãÂ÷FCà¢ÇFB6Æ73Ò&Æ'‚×G2G¶ÆVD6Æ74'ÒG·F–VD6Æ77Ò#âG¶Æ'…G57F6´‡FÖÂ‡6Vw2Ât"rÂG4"—ÓÂ÷FCà¢Â÷G#æ°¢Ò’æ¦ö–â‚rr“° ¢Fö7VÖVçBævWDVÆVÖVçD'”–B‚w6$ÆVFW&&ö&Br’æ–ææW$…DÔÂÒ ¢ÆF—b6Æ73Ò&Æ'‚×w&#à¢ÇF&ÆR6Æ73Ò&Æ'‚×F&ÆR#à¢ÇF†VCà¢ÇG"6Æ73Ò&Æ'‚Ö†VB#ãÇFƒåö–çG3Â÷FƒãÇF‚6Æ73Ò&Æ'‚×—"Ö‚#âG·FVÔæÖT‡FÖÂ†æÖW2äÂFVÔ6öÆ÷'2‚’ä—ÓÂ÷FƒãÇFƒäÖF6ƒÂ÷FƒãÇF‚6Æ73Ò&Æ'‚×—"Ö‚#âG·FVÔæÖT‡FÖÂ†æÖW2ä"ÂFVÔ6öÆ÷'2‚’ä"—ÓÂ÷FƒãÇFƒåö–çG3Â÷FƒãÂ÷G#à¢Â÷F†VCà¢ÇF&öG“âG·&÷w4‡FÖÂÇÂÇG#ãÇFB6öÇ7ãÒ#R"6Æ73Ò&†–çB#äæòÖF6†W26WBW–WBãÂ÷FCãÂ÷G#æÓÂ÷F&öG“à¢G·&÷w4‡FÖÂòÇFfö÷CãÇG"6Æ73Ò&Æ'‚×F÷FÂ#ãÇFCâG¶f÷&ÖEG2‡F÷FÄ—ÓÂ÷FCãÇFB6Æ73Ò&Æ'‚×—"Ö‚#âG·FVÔæÖT‡FÖÂ†æÖW2äÂFVÔ6öÆ÷'2‚’ä—ÓÂ÷FCãÇFCåDõDÃÂ÷FCãÇFB6Æ73Ò&Æ'‚×—"Ö‚#âG·FVÔæÖT‡FÖÂ†æÖW2ä"ÂFVÔ6öÆ÷'2‚’ä"—ÓÂ÷FCãÇFCâG¶f÷&ÖEG2‡F÷FÄ"—ÓÂ÷FCãÂ÷G#ãÂ÷Ffö÷Cæ¢rwĞ¢Â÷F&ÆSà¢ÂöF—cà¢°§Ğ ¢òòFVÒF÷FÇ2'&ö¶Vâ÷WB'’f÷&ÖBÂööÆ–ærWfW'’ÖF6‚öâF†BF’FövWF†W ¢òò‡VæÆ–¶RF†RW"ÖF’ÆVFW&&ö&Bw2öæR×&÷r×W"ÖÖF6‚f–Wr’(	BF’7Æ—G0¢òò–çFò6F–âw26†ö–6RòÖöF–f–VBÇFW&æFR6†÷BÂF’"–çFò&W7B&ÆÂğ¢òò–æF—f–GVÂÖF6‚Æ’†&÷F‚ÖF6‡W26öÖ&–æVB–çFòöæRf–wW&R’âF’æ@¢òòF’"—&–æw2&RVçFW&VB–æFWVæFVçFÇ’„ÖF6‚2öâF’—6âw@¢òòwV&çFVVBFò&RF†R6ÖRf÷W'6öÖR2ÖF6‚2öâF’"’Â6ò6öÖ&–æV@¢òòW"ÖÖF6‚&÷r—6âwBÖVæ–ævgVÂ†W&R(	BöæÇ’F†Rf÷&ÖBÖÆWfVÂF÷FÇ2&Rà¦gVæ7F–öâf÷&ÖEF÷FÇ2†F’Â&W2’°¢6öç7B66÷&W4'”ÖF6‚Ò·Ó°¢–b‡&W2ç7V66W72’&W2æFFæf÷$V6‚‚‡"’Óâ²‡66÷&W4'”ÖF6…·"äÖF6„çVÕÒÒ66÷&W4'”ÖF6…·"äÖF6„çVÕÒÇÂµÒ’çW6‚‡"“²Ò“°¢6öç7BF÷FÇ2ÒF’ÓÓÒs"p¢ò²&W7D&ÆÃ¢²¢Â#¢ÒÂÖF6…Æ“¢²¢Â#¢ÒĞ¢¢²6F–ç46†ö–6S¢²¢Â#¢ÒÂÇE6†÷C¢²¢Â#¢ÒÓ°¢‡—&–æw5¶F•ÒÇÂµÒ’æf–ÇFW"††5Æ–W'4Æ"’æf÷$V6‚‚‡&÷r’Óâ°¢6öç7B²6Vw2ÒÒÖF6…6VvÖVçD–æfò†F’Â&÷rÂ66÷&W4'”ÖF6‚“°¢–b†F’ÓÓÒs"r’°¢6öç7B¶&"Â×Â×%ÒÒ6Vw3°¢–b†&"æf–æÂ’²F÷FÇ2æ&W7D&ÆÂä³Ò&"çö–çG2ä²F÷FÇ2æ&W7D&ÆÂä"³Ò&"çö–çG2ä#²Ğ¢–b†×æf–æÂ’²F÷FÇ2æÖF6…Æ’ä³Ò×çö–çG2ä²F÷FÇ2æÖF6…Æ’ä"³Ò×çö–çG2ä#²Ğ¢–b†×"æf–æÂ’²F÷FÇ2æÖF6…Æ’ä³Ò×"çö–çG2ä²F÷FÇ2æÖF6…Æ’ä"³Ò×"çö–çG2ä#²Ğ¢ÒVÇ6R°¢6öç7B¶62ÂÇE6†÷EÒÒ6Vw3°¢–b†62æf–æÂ’²F÷FÇ2æ6F–ç46†ö–6Rä³Ò62çö–çG2ä²F÷FÇ2æ6F–ç46†ö–6Rä"³Ò62çö–çG2ä#²Ğ¢–b†ÇE6†÷Bæf–æÂ’²F÷FÇ2æÇE6†÷Bä³ÒÇE6†÷Bçö–çG2ä²F÷FÇ2æÇE6†÷Bä"³ÒÇE6†÷Bçö–çG2ä#²Ğ¢Ğ¢Ò“°¢&WGW&âF÷FÇ3°§Ğ ¢òò6ÖR%ö–çG2ÂFVÒÂÖF6‚ÂFVÒÂö–çG2"F&ÆR2F†RW"ÖF¢òòÆVFW&&ö&BÂ'WBV6‚&÷r—2v†öÆR×F÷W&æÖVçBf÷&ÖBF÷FÂ„6F–âw0¢òò6†ö–6RÂÖöF–f–VBÇFW&æFR6†÷BÂ&W7B&ÆÂÂ–æF—f–GVÂÖF6‚Æ’¢òò–ç7FVBöböæR7V6–f–2ÖF6‚(	B6òF†RÖ–FFÆR$ÖF6‚"6öÇVÖâæÖW2F†P¢òòf÷&ÖB–ç7FVBöbÆ—fR7FGW2&FvRÂæBF†R—&–ær6öÇVÖç2&R&Ææ°¢òò‡F†W&Rw2æòöæR—&–ærFòæÖRöæ6R&W7VÇG2&RööÆVB7&÷72ÖF6†W2’à¢òòW"ÖÖF6‚öÖF6‡W&÷w2&V†–æBF†R%6†÷rÖF6‚FWF–Â"FövvÆR&VÆ÷rF†P¢òòööÆVBGvòF’F÷FÂF&ÆR(	BF†BF&ÆRööÇ2WfW'’ÖF6‚–çFòöæRçVÖ&W ¢òòW"f÷&ÖB„F’æBF’"—&–æw2&VâwBwV&çFVVBFò&RF†R6ÖP¢òòf÷W'6öÖRg&öÒöæRF’FòF†RæW‡BÂ6ò6–ævÆR6öÖ&–æVBW"ÖÖF6‚&÷p¢òò—6âwBÖVæ–ævgVÂ(	B6VRF†Ræ÷FRöâf÷&ÖEF÷FÇ2&÷fR’Â'WBV÷ÆR7F–ÆÀ¢òòvçBFò6VRv†–6‚7V6–f–2ÖF6†W2&R&V†–æBF†BööÆVBçVÖ&W"à¢òò6Vt–æFW†W2ÆWG2F’"w2$–æF—f–GVÂÖF6‚Æ’"VÆÂ–â&÷F‚F†RÕæ@¢òòÕ"ÖF6‡W226W&FR&÷w2†V6‚—2—G2÷vâ†VB×FòÖ†VBÂF—7F–æ7Bg&öĞ¢òòF†R&W7B&ÆÂ—&–ærF†W’w&R'Böb’v†–ÆRWfW'’÷F†W"f÷&ÖB—2¢òò6–ævÆR6Vt–æFW‚à¦gVæ7F–öâF÷W&æÖVçDf÷&ÖDFWF–Å&÷w2†F’Â6Vt–æFW†W2Â&W2’°¢6öç7B66÷&W4'”ÖF6‚Ò·Ó°¢–b‡&W2ç7V66W72’&W2æFFæf÷$V6‚‚‡"’Óâ²‡66÷&W4'”ÖF6…·"äÖF6„çVÕÒÒ66÷&W4'”ÖF6…·"äÖF6„çVÕÒÇÂµÒ’çW6‚‡"“²Ò“°¢6öç7B÷WBÒµÓ°¢‡—&–æw5¶F•ÒÇÂµÒ’æf–ÇFW"††5Æ–W'4Æ"’æf÷$V6‚‚‡&÷r’Óâ°¢6öç7B²6Vw2Â6VtæÖW2ÒÒÖF6…6VvÖVçD–æfò†F’Â&÷rÂ66÷&W4'”ÖF6‚“°¢6Vt–æFW†W2æf÷$V6‚‚‡6Vt–æFW‚’Óâ°¢6öç7B6VrÒ6Vw5·6Vt–æFW…Ó°¢–b‚6Vr’&WGW&ã°¢÷WBçW6‚‡²ÖF6„çVÓ¢&÷räÖF6„çVÒÂ6VrÂæÖS¢6VtæÖW5·6Vt–æFW…Õ³ÒÂ$æÖS¢6VtæÖW5·6Vt–æFW…Õ³ÒÒ“°¢Ò“°¢Ò“°¢&WGW&â÷WC°§Ğ¦gVæ7F–öâf÷&ÖDFWF–ÅF&ÆT‡FÖÂ†Æ&VÂÂF’Â6Vt–æFW†W2Â&W2’°¢6öç7B&÷w2ÒF÷W&æÖVçDf÷&ÖDFWF–Å&÷w2†F’Â6Vt–æFW†W2Â&W2“°¢–b‚&÷w2æÆVæwF‚’&WGW&ârs°¢6öç7B&÷w4‡FÖÂÒ&÷w2æÖ‚‡²ÖF6„çVÒÂ6VrÂæÖRÂ$æÖRÒ’ÓâÇG#à¢ÇFB6Æ73Ò&Æ'‚×G2#âG·6Vræf–æÂòf÷&ÖEG2‡6Vrçö–çG2ä’¢rfæF6ƒ²wÓÂ÷FCà¢ÇFB6Æ73Ò&Æ'‚×—"#ãÆF—b6Æ73Ò&Æ'‚ÖæÖW2#âG¶W66T‡FÖÂ†æÖR—ÓÂöF—cãÆF—b6Æ73Ò&Æ'‚ÖÖF6†çVÒ#äÖF6‚G¶W66T‡FÖÂ†ÖF6„çVÒ—ÓÂöF—cãÂ÷FCà¢ÇFB6Æ73Ò&Æ'‚ÖÖF6‚#âG·6Vu7FGW4&FvT‡FÖÂ‡6VrÂæÖRÂ$æÖR—ÓÂ÷FCà¢ÇFB6Æ73Ò&Æ'‚×—"#ãÆF—b6Æ73Ò&Æ'‚ÖæÖW2#âG¶W66T‡FÖÂ†$æÖR—ÓÂöF—cãÆF—b6Æ73Ò&Æ'‚ÖÖF6†çVÒ#äÖF6‚G¶W66T‡FÖÂ†ÖF6„çVÒ—ÓÂöF—cãÂ÷FCà¢ÇFB6Æ73Ò&Æ'‚×G2#âG·6Vræf–æÂòf÷&ÖEG2‡6Vrçö–çG2ä"’¢rfæF6ƒ²wÓÂ÷FCà¢Â÷G#æ’æ¦ö–â‚rr“°¢&WGW&â ¢ÆF—b6Æ73Ò&Æ'‚ÖFWF–Â×6V7F–öâ#à¢ÆF—b6Æ73Ò&†&‚×6VvÆ&VÂ#âG¶W66T‡FÖÂ†Æ&VÂ—ÒfÖF6ƒ²F’G¶W66T‡FÖÂ†F’—ÓÂöF—cà¢ÆF—b6Æ73Ò&Æ'‚×w&#à¢ÇF&ÆR6Æ73Ò&Æ'‚×F&ÆR#ãÇF&öG“âG·&÷w4‡FÖÇÓÂ÷F&öG“ãÂ÷F&ÆSà¢ÂöF—cà¢ÂöF—cæ°§Ğ¦gVæ7F–öâFövvÆUFGDFWF–Â‚’°¢6öç7BVÂÒFö7VÖVçBævWDVÆVÖVçD'”–B‚wFGDFWF–Âr“°¢6öç7B'FâÒFö7VÖVçBævWDVÆVÖVçD'”–B‚wFGEFövvÆT'Fâr“°¢–b‚VÂÇÂ'Fâ’&WGW&ã°¢VÂæ†–FFVâÒVÂæ†–FFVã°¢'Fâæ–ææW$…DÔÂÒVÂæ†–FFVâòu6†÷rÖF6‚FWF–Âb3“cc#²r¢t†–FRÖF6‚FWF–Âb3“cS#²s°§Ğ¦7–æ2gVæ7F–öâÆöEF÷W&æÖVçEF÷FÂ‚’°¢6öç7B·&W3Â&W3%ÒÒv—B&öÖ—6RæÆÂ…¶vWE66÷&W4f÷"‚sr’ÂvWE66÷&W4f÷"‚s"r•Ò“°¢6öç7BCÒf÷&ÖEF÷FÇ2‚srÂ&W3’ÂC"Òf÷&ÖEF÷FÇ2‚s"rÂ&W3"“°¢6öç7BæÖW2ÒFVÔæÖW2‚“°¢6öç7Bf÷&ÖE&÷w2Ò°¢²$6F–âw26†ö–6R"ÂCæ6F–ç46†ö–6RÂsrÂ³ÒÂ&W3ÒÀ¢²tÖöF–f–VBÇFW&æFR6†÷BrÂCæÇE6†÷BÂsrÂ³ÒÂ&W3ÒÀ¢²t&W7B&ÆÂrÂC"æ&W7D&ÆÂÂs"rÂ³ÒÂ&W3%ÒÀ¢²t–æF—f–GVÂÖF6‚Æ’rÂC"æÖF6…Æ’Âs"rÂ³Â%ÒÂ&W3%ÒÀ¢Ó°¢6öç7Bw&æDÒf÷&ÖE&÷w2ç&VGV6R‚‡7VÒÂ²ÂG5Ò’Óâ7VÒ²G2äÂ“°¢6öç7Bw&æD"Òf÷&ÖE&÷w2ç&VGV6R‚‡7VÒÂ²ÂG5Ò’Óâ7VÒ²G2ä"Â“°¢6öç7B&÷w4‡FÖÂÒf÷&ÖE&÷w2æÖ‚…¶Æ&VÂÂG5Ò’Óâ°¢6öç7B†VBÒG2äâG2ä"Â$†VBÒG2ä"âG2ä°¢&WGW&âÇG#à¢ÇFB6Æ73Ò&Æ'‚×G2G¶†VBòvÆ'‚ÖÆVBÖr¢rwÒ#ãÇ7â6Æ73Ò&Æ'‚×G2×F÷FÂ"7G–ÆSÒ&&÷&FW"×F÷¦æöæS²Ö&v–â×F÷£²FF–ær×F÷£²#âG¶f÷&ÖEG2‡G2ä—ÓÂ÷7ããÂ÷FCà¢ÇFB6Æ73Ò&Æ'‚×—"#ãÂ÷FCà¢ÇFB6Æ73Ò&Æ'‚ÖÖF6‚"7G–ÆSÒ'FW‡BÖÆ–vã¦6VçFW#²föçB×vV–v‡C£c²#âG¶W66T‡FÖÂ†Æ&VÂ—ÓÂ÷FCà¢ÇFB6Æ73Ò&Æ'‚×—"#ãÂ÷FCà¢ÇFB6Æ73Ò&Æ'‚×G2G¶$†VBòvÆ'‚ÖÆVBÖ"r¢rwÒ#ãÇ7â6Æ73Ò&Æ'‚×G2×F÷FÂ"7G–ÆSÒ&&÷&FW"×F÷¦æöæS²Ö&v–â×F÷£²FF–ær×F÷£²#âG¶f÷&ÖEG2‡G2ä"—ÓÂ÷7ããÂ÷FCà¢Â÷G#æ°¢Ò’æ¦ö–â‚rr“°¢6öç7BFWF–Ä‡FÖÂÒf÷&ÖE&÷w2æÖ‚…¶Æ&VÂÂÂF’Â6Vt–æFW†W2Â&W5Ò’Óâf÷&ÖDFWF–ÅF&ÆT‡FÖÂ†Æ&VÂÂF’Â6Vt–æFW†W2Â&W2’’æ¦ö–â‚rr“°¢Fö7VÖVçBævWDVÆVÖVçD'”–B‚w6$ÆVFW&&ö&Br’æ–ææW$…DÔÂÒ ¢ÆF—b6Æ73Ò&Æ'‚×w&#à¢ÇF&ÆR6Æ73Ò&Æ'‚×F&ÆR#à¢ÇF†VCà¢ÇG"6Æ73Ò&Æ'‚Ö†VB#ãÇFƒåö–çG3Â÷FƒãÇF‚6Æ73Ò&Æ'‚×—"Ö‚#âG·FVÔæÖT‡FÖÂ†æÖW2äÂFVÔ6öÆ÷'2‚’ä—ÓÂ÷FƒãÇFƒäÖF6ƒÂ÷FƒãÇF‚6Æ73Ò&Æ'‚×—"Ö‚#âG·FVÔæÖT‡FÖÂ†æÖW2ä"ÂFVÔ6öÆ÷'2‚’ä"—ÓÂ÷FƒãÇFƒåö–çG3Â÷FƒãÂ÷G#à¢Â÷F†VCà¢ÇF&öG“âG·&÷w4‡FÖÇÓÂ÷F&öG“à¢ÇFfö÷CãÇG"6Æ73Ò&Æ'‚×F÷FÂ#ãÇFCâG¶f÷&ÖEG2†w&æD—ÓÂ÷FCãÇFB6Æ73Ò&Æ'‚×—"Ö‚#âG·FVÔæÖT‡FÖÂ†æÖW2äÂFVÔ6öÆ÷'2‚’ä—ÓÂ÷FCãÇFCåDõDÃÂ÷FCãÇFB6Æ73Ò&Æ'‚×—"Ö‚#âG·FVÔæÖT‡FÖÂ†æÖW2ä"ÂFVÔ6öÆ÷'2‚’ä"—ÓÂ÷FCãÇFCâG¶f÷&ÖEG2†w&æD"—ÓÂ÷FCãÂ÷G#ãÂ÷Ffö÷Cà¢Â÷F&ÆSà¢ÂöF—cà¢ÆF—b6Æ73Ò&Æ'‚ÖFWF–Â×FövvÆR×&÷r#à¢Æ'WGFöâG—SÒ&'WGFöâ"6Æ73Ò'f–Wr×FövvÆRÖ'Fâ"–CÒ'FGEFövvÆT'Fâ"öæ6Æ–6³Ò'FövvÆUFGDFWF–Â‚’#å6†÷rÖF6‚FWF–Âb3“cc#³Âö'WGFöãà¢ÂöF—cà¢ÆF—b–CÒ'FGDFWF–Â"†–FFVãâG¶FWF–Ä‡FÖÂÇÂsÆF—b6Æ73Ò&†–çB#äæòÖF6‚FWF–Â–WBãÂöF—câwÓÂöF—cà¢°§Ğ ¢òòÒÒÒÒ–æF—f–GVÂ&W7VÇG3¢V6‚Æ–W"w2÷vâö–çBF÷FÂÂ'’f÷&ÖBÒÒÒĞ ¢òòWfW'’Æ–W"w2ö–çG2f÷"öæRF’Â7&VF—FVBg&öÒv†–6†WfW"ÖF6‚F†W¢òò7GVÆÇ’Föö²'B–â(	BF’w26F–âw26†ö–6RôÖöF–f–VBÇFW&æFR6†÷@¢òò&R6†&VBFVÒÖöb×Gvò&W7VÇBÂ6ò&÷F‚FVÖÖFW2vWBF†R6ÖRf–wW&S°¢òòF’"w2&W7B&ÆÂ—2Æ–¶Wv—6R6†&VB'’&÷F‚FVÖÖFW2Â'WB–æF—f–GVÀ¢òòÖF6‚Æ’—2vVçV–æVÇ’W"×Æ–W"„ÕõFVÔôÕõFVÔ"ÂÕ%õFVÔğ¢òòÕ%õFVÔ"æÖRW†7FÇ’v†–6‚GvòÆ–W'2f6VBöfb’â6VvÖVçBF†@¢òò—6âwBf–æÂ–WB6–×Ç’FöW6âwBFBç—F†–ærÂ6ÖR2F†RÆVFW&&ö&Bà¦gVæ7F–öâ–æF—f–GVÅö–çG4f÷"†F’Â&W2’°¢6öç7B66÷&W4'”ÖF6‚Ò·Ó°¢–b‡&W2ç7V66W72’&W2æFFæf÷$V6‚‚‡"’Óâ²‡66÷&W4'”ÖF6…·"äÖF6„çVÕÒÒ66÷&W4'”ÖF6…·"äÖF6„çVÕÒÇÂµÒ’çW6‚‡"“²Ò“°¢6öç7BG2Ò·Ó²òòæÖRÓâ²62ÂÇE6†÷BÂ&W7D&ÆÂÂÖF6…Æ’Ğ¢6öç7BFBÒ†æÖRÂf–VÆBÂfÇVR’Óâ°¢–b‚æÖR’&WGW&ã°¢–b‚G5¶æÖUÒ’G5¶æÖUÒÒ²63¢ÂÇE6†÷C¢Â&W7D&ÆÃ¢ÂÖF6…Æ“¢Ó°¢G5¶æÖUÕ¶f–VÆEÒ³ÒfÇVS°¢Ó°¢‡—&–æw5¶F•ÒÇÂµÒ’æf–ÇFW"††5Æ–W'4Æ"’æf÷$V6‚‚‡&÷r’Óâ°¢6öç7B†öÆU&÷w2Ò'V–ÆD†öÆTw&–B†F’Â&÷räÖF6„çVÒÂ66÷&W4'”ÖF6…·&÷räÖF6„çVÕÒÇÂµÒ“°¢–b†F’ÓÓÒs"r’°¢6öç7B&"Ò6ö×WFTF“$&W7D&ÆÂ‡&÷rÂ†öÆU&÷w2“°¢6öç7B×Ò6ö×WFTF“$ÖF6…Æ’‡&÷rÂ†öÆU&÷w2Â“°¢6öç7B×"Ò6ö×WFTF“$ÖF6…Æ’‡&÷rÂ†öÆU&÷w2Â"“°¢–b†&"æf–æÂ’°¢FB‡&÷råFVÔõÂv&W7D&ÆÂrÂ&"çö–çG2ä“²FB‡&÷råFVÔõ"Âv&W7D&ÆÂrÂ&"çö–çG2ä“°¢FB‡&÷råFVÔ%õÂv&W7D&ÆÂrÂ&"çö–çG2ä"“²FB‡&÷råFVÔ%õ"Âv&W7D&ÆÂrÂ&"çö–çG2ä"“°¢Ğ¢–b†×æf–æÂ’²FB‡&÷räÕõFVÔÂvÖF6…Æ’rÂ×çö–çG2ä“²FB‡&÷räÕõFVÔ"ÂvÖF6…Æ’rÂ×çö–çG2ä"“²Ğ¢–b†×"æf–æÂ’²FB‡&÷räÕ%õFVÔÂvÖF6…Æ’rÂ×"çö–çG2ä“²FB‡&÷räÕ%õFVÔ"ÂvÖF6…Æ’rÂ×"çö–çG2ä"“²Ğ¢ÒVÇ6R°¢6öç7B62Ò6ö×WFTF“6VvÖVçB††öÆU&÷w2ÂÂ’“°¢6öç7BÇE6†÷BÒ6ö×WFTF“6VvÖVçB††öÆU&÷w2ÂÂ‚“°¢–b†62æf–æÂ’°¢FB‡&÷råFVÔõÂv62rÂ62çö–çG2ä“²FB‡&÷råFVÔõ"Âv62rÂ62çö–çG2ä“°¢FB‡&÷råFVÔ%õÂv62rÂ62çö–çG2ä"“²FB‡&÷råFVÔ%õ"Âv62rÂ62çö–çG2ä"“°¢Ğ¢–b†ÇE6†÷Bæf–æÂ’°¢FB‡&÷råFVÔõÂvÇE6†÷BrÂÇE6†÷Bçö–çG2ä“²FB‡&÷råFVÔõ"ÂvÇE6†÷BrÂÇE6†÷Bçö–çG2ä“°¢FB‡&÷råFVÔ%õÂvÇE6†÷BrÂÇE6†÷Bçö–çG2ä"“²FB‡&÷råFVÔ%õ"ÂvÇE6†÷BrÂÇE6†÷Bçö–çG2ä"“°¢Ğ¢Ğ¢Ò“°¢&WGW&âG3°§Ğ ¢òòö–çG2öbW†7FÇ’&–çB2F6‚&F†W"F†â#"Â6ÖR6öçfVçF–öâ0¢òòF†R&VfW&Væ6RFV×ÆFR(	B66÷&V¶VWW"&VG2F6‚2'6‡WB÷WBöâF†—0¢òòöæRÂ"æ÷B2Ö—76–ærFFà¦gVæ7F–öâ–æF—d6VÆÄ‡FÖÂ†â’°¢&WGW&âââòf÷&ÖEG2†â’¢rfæF6ƒ²s°§Ğ ¢òò–æF—f–GVÂ&W7VÇG26÷'B7FFR(	B6†&VB'’&÷F‚FVÒF&ÆW26òF†W’Çv—0¢òò7F’–âF†R6ÖR÷&FW"â¶W“¢væÖRr†'’Æ7BæÖRÂF†Vâf—'7B’÷"wF÷FÂrà¦ÆWB–æF—e6÷'BÒ²¶W“¢væÖRrÂF—#¢v62rÓ°¦ÆWB–æF—dFFÒçVÆÃ²òò²æÖW2Â6öÆ÷'2ÂFVÔÆ–W'2ÂFVÔ%Æ–W'2ÂG2Òg&öÒF†RÆ7BÆö@ ¦gVæ7F–öâ6WD–æF—e6÷'B†¶W’’°¢–b†–æF—e6÷'Bæ¶W’ÓÓÒ¶W’’°¢–æF—e6÷'BæF—"Ò–æF—e6÷'BæF—"ÓÓÒv62ròvFW62r¢v62s°¢ÒVÇ6R°¢òòæÖW2&VBæGW&ÆÇ’(i%¢f—'7C²F÷FÇ2&VB&W7B†–v†W7BÖf—'7Bà¢–æF—e6÷'BÒ²¶W’ÂF—#¢¶W’ÓÓÒwF÷FÂròvFW62r¢v62rÓ°¢Ğ¢&VæFW$–æF—f–GVÅ&W7VÇG2‚“°§Ğ ¦gVæ7F–öâ6÷'D–æF—eÆ–W'2‡Æ–W'2ÂG2’°¢6öç7B&Ææ²Ò²63¢ÂÇE6†÷C¢Â&W7D&ÆÃ¢ÂÖF6…Æ“¢Ó°¢6öç7BF÷FÄöbÒ†â’Óâ²6öç7BÒG5¶åÒÇÂ&Ææ³²&WGW&âæ62²æÇE6†÷B²æ&W7D&ÆÂ²æÖF6…Æ“²Ó°¢6öç7BÆ7DöbÒ†â’ÓâÆ7DæÖU&uò†â’çFôÆ÷vW$66R‚“°¢6öç7Bf—'7DöbÒ†â’Óâ²6öç7B’Òâæ–æFW„öb‚rÂr“²&WGW&â†’ÓÓÒÓòrr¢âç6Æ–6R†’²’’çG&–Ò‚’çFôÆ÷vW$66R‚“²Ó°¢6öç7B'”æÖRÒ†Â"’ÓâÆ7Döb†’æÆö6ÆT6ö×&R†Æ7Döb†"’’ÇÂf—'7Döb†’æÆö6ÆT6ö×&R†f—'7Döb†"’“°¢6öç7B6÷'FVBÒÆ–W'2ç6Æ–6R‚“°¢6÷'FVBç6÷'B‚†Â"’Óâ°¢ÆWB3°¢–b†–æF—e6÷'Bæ¶W’ÓÓÒwF÷FÂr’2ÒF÷FÄöb†’ÒF÷FÄöb†"’ÇÂ'”æÖR†Â"’¢†–æF—e6÷'BæF—"ÓÓÒvFW62ròÓ¢“°¢VÇ6R2Ò'”æÖR†Â"“°¢&WGW&â–æF—e6÷'BæF—"ÓÓÒvFW62ròÖ2¢3°¢Ò“°¢&WGW&â6÷'FVC°§Ğ ¦gVæ7F–öâ–æF—e6÷'D'&÷r†¶W’’°¢–b†–æF—e6÷'Bæ¶W’ÓÒ¶W’’&WGW&ârs°¢&WGW&â–æF—e6÷'BæF—"ÓÓÒv62ròrb3“cS²r¢rb3“cc²s°§Ğ ¦gVæ7F–öâ–æF—f–GVÅF&ÆT‡FÖÂ‡FVÔÆ&VÂÂFVÔ6öÆ÷"ÂÆ–W'2ÂG2’°¢6öç7B6öÆ÷"ÒW66T‡FÖÂ‡FVÔ6öÆ÷"ÇÂr3“““““’r“°¢6öç7B&Ææ²Ò²63¢ÂÇE6†÷C¢Â&W7D&ÆÃ¢ÂÖF6…Æ“¢Ó°¢6öç7B&÷w4‡FÖÂÒ6÷'D–æF—eÆ–W'2‡Æ–W'2ÂG2’æÖ‚†æÖR’Óâ°¢6öç7BÒG5¶æÖUÒÇÂ&Ææ³°¢6öç7BF÷FÂÒæ62²æÇE6†÷B²æ&W7D&ÆÂ²æÖF6…Æ“°¢&WGW&âÇG#ãÇFB6Æ73Ò&–æF—bÖæÖR#âG¶W66T‡FÖÂ†æÖTÆ7D–æ—F–Â†æÖR’—ÓÂ÷FCãÇFCâG¶–æF—d6VÆÄ‡FÖÂ‡æ62—ÓÂ÷FCãÇFCâG¶–æF—d6VÆÄ‡FÖÂ‡æÇE6†÷B—ÓÂ÷FCãÇFCâG¶–æF—d6VÆÄ‡FÖÂ‡æ&W7D&ÆÂ—ÓÂ÷FCãÇFCâG¶–æF—d6VÆÄ‡FÖÂ‡æÖF6…Æ’—ÓÂ÷FCãÇFB6Æ73Ò&–æF—b×F÷FÂ#âG¶–æF—d6VÆÄ‡FÖÂ‡F÷FÂ—ÓÂ÷FCãÂ÷G#æ°¢Ò’æ¦ö–â‚rr“°¢6öç7BF÷FÇ2ÒÆ–W'2ç&VGV6R‚†62ÂæÖR’Óâ°¢6öç7BÒG5¶æÖUÒÇÂ&Ææ³°¢62æ62³Òæ63²62æÇE6†÷B³ÒæÇE6†÷C²62æ&W7D&ÆÂ³Òæ&W7D&ÆÃ²62æÖF6…Æ’³ÒæÖF6…Æ“°¢&WGW&â63°¢ÒÂ²63¢ÂÇE6†÷C¢Â&W7D&ÆÃ¢ÂÖF6…Æ“¢Ò“°¢6öç7Bw&æEF÷FÂÒF÷FÇ2æ62²F÷FÇ2æÇE6†÷B²F÷FÇ2æ&W7D&ÆÂ²F÷FÇ2æÖF6…Æ“°¢&WGW&â ¢ÆF—b6Æ73Ò&–æF—b×F&ÆR×w&#à¢ÇF&ÆR6Æ73Ò&–æF—b×F&ÆR#à¢ÇF†VCà¢ÇG"6Æ73Ò&–æF—b×FVÒ×&÷r"7G–ÆSÒ&&6¶w&÷VæC¢G¶6öÆ÷'Ó²#ãÇF‚6öÇ7ãÒ#b#âG·FVÔæÖT‡FÖÂ‡FVÔÆ&VÂÂFVÔ6öÆ÷"—ÓÂ÷FƒãÂ÷G#à¢ÇG"6Æ73Ò&–æF—bÖF–w&÷W×&÷r#ãÇFƒãÂ÷FƒãÇF‚6öÇ7ãÒ#"#äF’Â÷FƒãÇF‚6öÇ7ãÒ#"#äF’#Â÷FƒãÇFƒãÂ÷FƒãÂ÷G#à¢ÇG"6Æ73Ò&–æF—bÖ6öÂ×&÷r#ãÇF‚6Æ73Ò&–æF—b×6÷'F&ÆR"7G–ÆSÒ'FW‡BÖÆ–vã¦ÆVgC²"öæ6Æ–6³Ò'6WD–æF—e6÷'B‚væÖRr’"F—FÆSÒ%6÷'B'’Æ7BæÖR#åÆ–W"G¶–æF—e6÷'D'&÷r‚væÖRr—ÓÂ÷FƒãÇFƒä6F–âw26†ö–6SÂ÷FƒãÇFƒäÇFW&æFR6†÷CÂ÷FƒãÇFƒä&W7B&ÆÃÂ÷FƒãÇFƒäÖF6‚Æ“Â÷FƒãÇF‚6Æ73Ò&–æF—b×6÷'F&ÆR"öæ6Æ–6³Ò'6WD–æF—e6÷'B‚wF÷FÂr’"F—FÆSÒ%6÷'B'’F÷FÂ#åF÷FÂG¶–æF—e6÷'D'&÷r‚wF÷FÂr—ÓÂ÷FƒãÂ÷G#à¢Â÷F†VCà¢ÇF&öG“âG·&÷w4‡FÖÂÇÂÇG#ãÇFB6öÇ7ãÒ#b"6Æ73Ò&Æ'‚×Vç6WB#äæòÆ–W'276–væVBFòF†—2FVÒ–WB„FÖ–âg&'#²&÷7FW"“Â÷FCãÂ÷G#æÓÂ÷F&öG“à¢G·Æ–W'2æÆVæwF‚òÇFfö÷CãÇG"6Æ73Ò&–æF—b×F÷FÂ×&÷r"7G–ÆSÒ&&6¶w&÷VæC¢G¶6öÆ÷'Ó²#ãÇFCåF÷FÃÂ÷FCãÇFCâG¶f÷&ÖEG2‡F÷FÇ2æ62—ÓÂ÷FCãÇFCâG¶f÷&ÖEG2‡F÷FÇ2æÇE6†÷B—ÓÂ÷FCãÇFCâG¶f÷&ÖEG2‡F÷FÇ2æ&W7D&ÆÂ—ÓÂ÷FCãÇFCâG¶f÷&ÖEG2‡F÷FÇ2æÖF6…Æ’—ÓÂ÷FCãÇFCâG¶f÷&ÖEG2†w&æEF÷FÂ—ÓÂ÷FCãÂ÷G#ãÂ÷Ffö÷Cæ¢rwĞ¢Â÷F&ÆSà¢ÂöF—cà¢°§Ğ ¦gVæ7F–öâ&VæFW$–æF—f–GVÅ&W7VÇG2‚’°¢–b‚–æF—dFF’&WGW&ã°¢6öç7B²æÖW2Â6öÆ÷'2ÂFVÔÆ–W'2ÂFVÔ%Æ–W'2ÂG2ÒÒ–æF—dFF°¢Fö7VÖVçBævWDVÆVÖVçD'”–B‚w6$–æF—f–GVÂr’æ–ææW$…DÔÂÒ ¢ÆF—b6Æ73Ò&–æF—b×w&#à¢G¶–æF—f–GVÅF&ÆT‡FÖÂ†æÖW2äÂ6öÆ÷'2äÂFVÔÆ–W'2ÂG2—Ğ¢G¶–æF—f–GVÅF&ÆT‡FÖÂ†æÖW2ä"Â6öÆ÷'2ä"ÂFVÔ%Æ–W'2ÂG2—Ğ¢ÂöF—cà¢°§Ğ ¦7–æ2gVæ7F–öâÆöD–æF—f–GVÅ&W7VÇG2‚’°¢6öç7B·&W3Â&W3%ÒÒv—B&öÖ—6RæÆÂ…¶vWE66÷&W4f÷"‚sr’ÂvWE66÷&W4f÷"‚s"r•Ò“°¢6öç7BG3Ò–æF—f–GVÅö–çG4f÷"‚srÂ&W3’ÂG3"Ò–æF—f–GVÅö–çG4f÷"‚s"rÂ&W3"“°¢6öç7BG2Ò·Ó°¢æWr6WB…²ââäö&¦V7Bæ¶W—2‡G3’Âââäö&¦V7Bæ¶W—2‡G3"•Ò’æf÷$V6‚‚†æÖR’Óâ°¢G5¶æÖUÒÒ°¢63¢‡G3¶æÖUÒÇÂ·Ò’æ62ÇÂÀ¢ÇE6†÷C¢‡G3¶æÖUÒÇÂ·Ò’æÇE6†÷BÇÂÀ¢&W7D&ÆÃ¢‡G3%¶æÖUÒÇÂ·Ò’æ&W7D&ÆÂÇÂÀ¢ÖF6…Æ“¢‡G3%¶æÖUÒÇÂ·Ò’æÖF6…Æ’ÇÂÀ¢Ó°¢Ò“°¢6öç7BæÖW2ÒFVÔæÖW2‚“°¢6öç7B6öÆ÷'2ÒFVÔ6öÆ÷'2‚“°¢òòw&÷WVB'’V6‚Æ–W"w2&÷7FW"FVÒ76–væÖVçB„FÖ–â(i"&÷7FW"’Âæ÷B'¢òòv†òF†W’†VæVBFò&R—&VBv—F‚–âç’öæRÖF6‚à¢6öç7BFVÔÆ–W'2Ò&÷7FW"æf–ÇFW"‚‡’ÓâåFVÒÓÓÒtrbbäæÖR’æÖ‚‡’ÓâäæÖR“°¢6öç7BFVÔ%Æ–W'2Ò&÷7FW"æf–ÇFW"‚‡’ÓâåFVÒÓÓÒt"rbbäæÖR’æÖ‚‡’ÓâäæÖR“°¢–æF—dFFÒ²æÖW2Â6öÆ÷'2ÂFVÔÆ–W'2ÂFVÔ%Æ–W'2ÂG2Ó°¢&VæFW$–æF—f–GVÅ&W7VÇG2‚“°§Ğ ¢òòÒÒÒÒÖF6‚66÷&V6&G3¢%&öw&W76–öâ"7G&—2ÂöæRW"f÷&ÖB6VvÖVçBÒÒÒĞ ¢òòW"Ö†öÆR7G&—6†÷v–ærF†R'Vææ–ærÖF6‚×Æ’Ö&v–â2†öÆW26öÖR–â(	@¢òò7V×VÆF—fRæWBöbv–ç2‚³f÷"ÂÓf÷""’÷fW"v†FWfW"w2FV6–FVB6òf"À¢òòÆVgBFò&–v‡Bâ†öÆR&Vf÷&Rç—F†–ærw2&VVâFV6–FVB–WB6†÷w22&Ææ°¢òò&F†W"F†â$2"Â6ò&æ÷B7F'FVB"æB&ÆÂ7V&R"FöâwBÆöö²F†R6ÖRà¦gVæ7F–öâ&öw&W76–öå7G&—‡FÖÂ‡&W7VÇG2Â7F—fU7F'B’°¢6öç7B6öÆ÷'2ÒFVÔ6öÆ÷'2‚“°¢ÆWB7VÒÒ°¢ÆWB6VÆÇ2Òrs°¢f÷"†ÆWB’Ò²’Â&W7VÇG2æÆVæwFƒ²’²²’°¢6öç7B"Ò&W7VÇG5¶•Ó°¢6öç7B†öÆRÒ7F—fU7F'B²“°¢òò†öÆRv—F‚æò&W7VÇBVçFW&VB–WBÇv—2&VG22&æ÷BVçFW&VB"(	BWfVà¢òò–bâV&Æ–W"†öÆR–âF†—26VvÖVçBv2Ç&VG’FV6–FVB(	B&F†W"F†à¢òò6–ÆVçFÇ’6''––ærf÷'v&BF†R'Vææ–ærÖ&v–âg&öÒF†RÆ7BFV6–FV@¢òò†öÆRÂv†–6‚W6VBFòÖ¶RâVâÖVçFW&VB†öÆRÆöö²–FVçF–6ÂFò¢òòFV6–FVBöæRà¢–b‡"ÓÓÒwVæF–ærr’°¢6VÆÇ2³ÒÆF—b6Æ73Ò'&örÖ6†—&ör×VæF–ær"F—FÆSÒ$†öÆRG¶†öÆWÒ(	Bæ÷BVçFW&VB#ãÆF—b6Æ73Ò'&örÖ†öÆR#âG¶†öÆWÓÂöF—cãÆF—b6Æ73Ò'&örÖÆ&VÂ#âfæF6ƒ³ÂöF—cãÂöF—cæ°¢6öçF–çVS°¢Ğ¢–b‡"ÓÓÒtr’7VÒ³Ò°¢VÇ6R–b‡"ÓÓÒt"r’7VÒÓÒ°¢òòt†ÆbræBt6öæ6VFVBr&÷F‚ÆVfR7VÒVæ6†ævVB(	B6öæ6VFVB†öÆRæWfW ¢òò†VæVBÂ6ò—B6âwBÖ÷fRF†RÖ&v–âV—F†W"à¢ÆWBÆ&VÂÂ6Ç3°¢–b†7VÒÓÓÒ’²Æ&VÂÒt2s²6Ç2Òv†Æbs²Ğ¢VÇ6R²Æ&VÂÒG´ÖF‚æ'2†7VÒ—ÒW²6Ç2Ò7VÒâòvr¢v"s²Ğ¢òò†ÇfVB†öÆRFöW6âwBÖ÷fRF†R'Vææ–ærÖ&v–âÂ6òöâ—G2÷vâ—B6à¢òòÆöö²–FVçF–6ÂFòF†R†öÆR&Vf÷&R—B†Rærâ#W"Óâ#W"’âfÆr—@¢òòW‡Æ–6—FÇ’v—F‚6ÖÆÂF–RÖ&²6òF–R—2æWfW"–çf—6–&ÆRâ¢òò6öæ6VFVB†öÆRvWG2—G2÷vâF—7F–æ7B&FvRf÷"F†R6ÖR&V6öâ(	B—@¢òòÇ6òÆVfW2F†RÖ&v–âVæ6†ævVBÂ'WB—6âwBF–Rà¢6öç7BF–TÖ&²Ò"ÓÓÒt†ÆbròsÆF—b6Æ73Ò'&ör×F–R"F—FÆSÒ%F–VBF†—2†öÆR#åCÂöF—câr¢rs°¢6öç7B6öæ6VFVDÖ&²Ò"ÓÓÒt6öæ6VFVBròsÆF—b6Æ73Ò'&örÖ6öæ6VFVB"F—FÆSÒ$6öæ6VFVB#ä3ÂöF—câr¢rs°¢6öç7BF—FÆU7Vff—‚Ò"ÓÓÒt†Æbròr(	BF–VBr¢"ÓÓÒt6öæ6VFVBròr(	B6öæ6VFVBr¢rs°¢òò6ÖRFVÒÖ6öÆ÷"G&VFÖVçB26Vu7FGW4&FvT‡FÖÂ(	Bvròv"r6†—2vW@¢òòF†BFVÒw2÷vâ6öÆ÷"Âv†Æbr¶VW2—G2æWWG&ÂF–R6öÆ÷"2Ö—2à¢6öç7B7G–ÆRÒ6Ç2ÓÓÒvrò7G–ÆSÒ&&6¶w&÷VæC¢G¶W66T‡FÖÂ†6öÆ÷'2ä—Ó²&¢6Ç2ÓÓÒv"rò7G–ÆSÒ&&6¶w&÷VæC¢G¶W66T‡FÖÂ†6öÆ÷'2ä"—Ó²&¢rs°¢6VÆÇ2³ÒÆF—b6Æ73Ò'&örÖ6†—&örÒG¶6Ç7Ò"G·7G–ÆWÒF—FÆSÒ$†öÆRG¶†öÆWÒG·F—FÆU7Vff—‡Ò#ãÆF—b6Æ73Ò'&örÖ†öÆR#âG¶†öÆWÓÂöF—cãÆF—b6Æ73Ò'&örÖÆ&VÂ#âG¶Æ&VÇÓÂöF—câG·F–TÖ&·ÒG¶6öæ6VFVDÖ&·ÓÂöF—cæ°¢Ğ¢&WGW&â6VÆÇ3°§Ğ ¢òò6†&VB'’F†R66÷&V&ö&Bw2$ÆÂÖF6‚66÷&V6&G2"æBF†RÖ—'&÷&V@¢òòW"ÖÖF6‚66÷&V6&BöâF†RÆ—fR66÷&–ærvR(	BöæR7G&—W"f÷&Ö@¢òò6VvÖVçBÂV6‚†VFVB'’—G2Æ&VÂÇW26öÆ÷&VBÂæÖVB7FGW2&FvP¢òò†Rærâ$·W6–ÆV²"W"’6òv†òw2W—2æWfW"6öÆ÷"ÖöæÇ’à¦gVæ7F–öâ66÷&V6&E&÷w4FVb†F’Â&÷rÂ†öÆU&÷w2Â6Vw2Â6VtæÖW2’°¢&WGW&âF’ÓÓÒs"p¢ò°¢²t&W7B&ÆÂ†g&öçB’’rÂF“$&W7D&ÆÅW$†öÆU&W7VÇG2‡&÷rÂ†öÆU&÷w2’ÂÂ6Vw5³ÒÂ6VtæÖW5³ÕÒÀ¢¶ÖF6‚Æ“¢G·&÷räÕõFVÔÇÂsòwÒg2G·&÷räÕõFVÔ"ÇÂsòwÖÂF“$ÖF6…Æ•W$†öÆU&W7VÇG2‡&÷rÂ†öÆU&÷w2Â’ÂÂ6Vw5³ÒÂ6VtæÖW5³ÕÒÀ¢¶ÖF6‚Æ“¢G·&÷räÕ%õFVÔÇÂsòwÒg2G·&÷räÕ%õFVÔ"ÇÂsòwÖÂF“$ÖF6…Æ•W$†öÆU&W7VÇG2‡&÷rÂ†öÆU&÷w2Â"’ÂÂ6Vw5³%ÒÂ6VtæÖW5³%ÕÒÀ¢Ğ¢¢°¢²$6F–âw26†ö–6R†g&öçB’’"ÂF“W$†öÆU&W7VÇG2††öÆU&÷w2ÂÂ’’ÂÂ6Vw5³ÒÂ6VtæÖW5³ÕÒÀ¢²tÖöF–f–VBÇB6†÷B†&6²’’rÂF“W$†öÆU&W7VÇG2††öÆU&÷w2ÂÂ‚’ÂÂ6Vw5³ÒÂ6VtæÖW5³ÕÒÀ¢Ó°§Ğ¦gVæ7F–öâ66÷&V6&E&öu&÷w4‡FÖÂ†F’Â&÷rÂ†öÆU&÷w2Â6Vw2Â6VtæÖW2’°¢&WGW&â66÷&V6&E&÷w4FVb†F’Â&÷rÂ†öÆU&÷w2Â6Vw2Â6VtæÖW2’æÖ‚…¶Æ&VÂÂ&W7VÇG2Â7F'BÂ6VrÂæÖW5Ò’Óâ ¢ÆF—b6Æ73Ò'&ör×&÷r#à¢ÆF—b6Æ73Ò'&ör×&÷rÖ†VB#à¢ÆF—b6Æ73Ò'&ör×6VrÖÆ&VÂ#âG¶W66T‡FÖÂ†Æ&VÂ—ÓÂöF—cà¢G·6Vu7FGW4&FvT‡FÖÂ‡6VrÂæÖW5³ÒÂæÖW5³Ò—Ğ¢ÂöF—cà¢ÆF—b6Æ73Ò'&ör×7G&—#âG·&öw&W76–öå7G&—‡FÖÂ‡&W7VÇG2Â7F'B—ÓÂöF—cà¢ÂöF—cà¢’æ¦ö–â‚rr“°§Ğ¦gVæ7F–öâ66÷&V6&G46öÆÆ6VD‡FÖÂ†F’Â&÷rÂ66÷&W4'”ÖF6‚’°¢6öç7B²†öÆU&÷w2Â6Vw2Â6VtæÖW2ÒÒÖF6…6VvÖVçD–æfò†F’Â&÷rÂ66÷&W4'”ÖF6‚“°¢6öç7B&öu&÷w2Ò66÷&V6&E&öu&÷w4‡FÖÂ†F’Â&÷rÂ†öÆU&÷w2Â6Vw2Â6VtæÖW2“°¢&WGW&âÆF—b6Æ73Ò'62Ö6öÆÆ6VBÖÖF6‚#ãÆF—b6Æ73Ò&ÖF6‚×F—FÆR#âG¶W66T‡FÖÂ†ÖF6„Æ&VÂ†F’Â&÷r’—ÓÂöF—câG·&öu&÷w7ÓÂöF—cæ°§Ğ ¦7–æ2gVæ7F–öâÆöE66÷&V6&G5f–Wr†F’’°¢6öç7B&W2Òv—BvWE66÷&W4f÷"†F’“°¢6öç7B66÷&W4'”ÖF6‚Ò·Ó°¢–b‡&W2ç7V66W72’&W2æFFæf÷$V6‚‚‡"’Óâ²‡66÷&W4'”ÖF6…·"äÖF6„çVÕÒÒ66÷&W4'”ÖF6…·"äÖF6„çVÕÒÇÂµÒ’çW6‚‡"“²Ò“° ¢6öç7B&÷w2Ò—&–æw5¶F•ÒÇÂµÓ°¢ÆWB‡FÖÃ°¢–b‚&÷w2æÆVæwF‚’°¢‡FÖÂÒsÇ6Æ73Ò&†–çB#äæòÖF6†W26WBW–WBãÂ÷âs°¢ÒVÇ6R°¢‡FÖÂÒ&÷w2æÖ‚‡&÷r’Óâ†5Æ–W'4Æ"‡&÷r¢ò66÷&V6&G46öÆÆ6VD‡FÖÂ†F’Â&÷rÂ66÷&W4'”ÖF6‚¢¢ÆF—b6Æ73Ò'62Ö6öÆÆ6VBÖÖF6‚#ãÆF—b6Æ73Ò&Æ'‚×Vç6WB#äÖF6‚G¶W66T‡FÖÂ‡&÷räÖF6„çVÒ—Ò(	Bæ÷B6WBW–WCÂöF—cãÂöF—cæ ¢’æ¦ö–â‚rr“°¢Ğ¢Fö7VÖVçBævWDVÆVÖVçD'”–B‚w6%66÷&V6&G4&öG’r’æ–ææW$…DÔÂÒ‡FÖÃ°§Ğ ¢òòÓÓÓÓÓÓÓÓÓÓÓÓÓÓÓÓÓÓÓÓÓÒUD”ÂÓÓÓÓÓÓÓÓÓÓÓÓÓÓÓÓÓÓÓÓÓĞ¦gVæ7F–öâW66T‡FÖÂ‡7G"’°¢&WGW&â7G&–ær‡7G"ÓÒçVÆÂòrr¢7G"’ç&WÆ6R‚õ²cÃâ"uÒörÂ†2’Óâ‡²rbs¢rf×²rÂsÂs¢rfÇC²rÂsâs¢rfwC²rÂr"s¢rgV÷C²rÂ"r#¢rb33“²rÕ¶5Ò’“°§Ğ ¢òòÓÓÓÓÓÓÓÓÓÓÓÓÓÓÓÓÓÓÓÓÓÒTåE%’tDRÓÓÓÓÓÓÓÓÓÓÓÓÓÓÓÓÓÓÓÓÓĞ¢òò6VRF†R6VçG'”vFRÖ&·WæV"F†RF÷öbÆ&öG“ââ¶–6¶VBöfb–â&ÆÆVÀ¢òòv—F‚ÆöE6†&VB‚’&VÆ÷r‡6†&VDFF&öÖ—6R’6òF†R%66÷&V¶VWW"÷ ¢òòf–Wv–æsò"VW7F–öâ6†÷w2W–ç7FçFÇ’Âv—F†÷WBv—F–æröâF†RæWGv÷&²(	@¢òòöæÇ’F†R”âÆöö·W—G6VÆbæVVG2Fòv—Bf÷"—&–æw2FFFò'&—fRà¦gVæ7F–öâ†–FTVçG'”vFR‚’°¢6öç7BVÂÒFö7VÖVçBævWDVÆVÖVçD'”–B‚vVçG'”vFRr“°¢–b†VÂ’VÂç&VÖ÷fR‚“°§Ğ¦gVæ7F–öâ6†ö÷6Uf–WvW"‚’°¢†–FTVçG'”vFR‚“°¢Fö7VÖVçBçVW'•6VÆV7F÷"‚rçF"Ö'Få¶FF×F#Ò'66÷&V&ö&B%Òr’æ6Æ–6²‚“°§Ğ¦gVæ7F–öâ6†ö÷6U66÷&V¶VWW"‚’°¢Fö7VÖVçBævWDVÆVÖVçD'”–B‚vVçG'”vFT6†ö–6Rr’æ†–FFVâÒG'VS°¢Fö7VÖVçBævWDVÆVÖVçD'”–B‚vVçG'”vFU–âr’æ†–FFVâÒfÇ6S°¢Fö7VÖVçBævWDVÆVÖVçD'”–B‚vvFU–ä–çWBr’æfö7W2‚“°§Ğ¢òòÆöö·2Wv†–6‚ÖF6‚†–bç’’†2F†—2”âÂæBf÷"v†–6‚F’‡2’—Bv÷&·0¢òò(	BW7VÆÇ’&÷F‚†öæR6†&VB”â’Â'WB§W7BöæR–bF†RFÖ–âvfRF†BÖF6€¢òò6W&FRF’òF’"”ç2â&WGW&ç2²ÖF6„çVÒÂF—3¢²srÂs"uÒÒ÷"çVÆÂà¦gVæ7F–öâf–æDÖF6„çVÔ'•–â‡–â’°¢f÷"†6öç7B"öbÖF6…–ç2’°¢6öç7BÖF6„çVÒÒ7G&–ær‡"äÖF6„çVÒ“°¢6öç7BF—2Ò²srÂs"uÒæf–ÇFW"‚†B’Óâ°¢6öç7B&WÒ–äf÷$ÖF6‚†ÖF6„çVÒÂB“°¢&WGW&â&Wbb–ç4ÖF6‚‡–âÂ&W“°¢Ò“°¢–b†F—2æÆVæwF‚’&WGW&â²ÖF6„çVÒÂF—2Ó°¢Ğ¢&WGW&âçVÆÃ°§Ğ¢òòv†–6‚F’”âVçG'’6†÷VÆBÆæBöã¢F’WVçF–ÂF’"w2÷vâFFP¢òò†g&öÒ6WGF–æw2’ÂF’"g&öÒF†BFFRöâ(	B6òF’Ó"66÷&V¶VWW"G—–æp¢òòF†V—"”âöâF†RÖ÷&æ–æröbF’"FöW6âwB†fRFòÖçVÆÇ’7v—F6‚öfbö`¢òòF’f—'7B&Vf÷&RF†W’6âVçFW"ç—F†–ærâfÆÇ2&6²FòF’–`¢òòF“$FFR—6âwB6WB†÷"—6âwBfÆ–BFFR’–WBà¦gVæ7F–öâFVfVÇDvFTF•ò‚’°¢6öç7BF“$FFRÒ6WGF–æw2bb6WGF–æw2äF“$FFRòæWrFFR‡6WGF–æw2äF“$FFR²uC££r’¢çVÆÃ°¢–b‚F“$FFRÇÂ—4æâ†F“$FFRævWEF–ÖR‚’’’&WGW&âss°¢6öç7BFöF’ÒæWrFFR‚“°¢FöF’ç6WD†÷W'2ƒÂÂÂ“°¢&WGW&âFöF’ãÒF“$FFRòs"r¢ss°§Ğ¦7–æ2gVæ7F–öâ7V&Ö—DvFU–â‚’°¢6öç7B–çWBÒFö7VÖVçBævWDVÆVÖVçD'”–B‚vvFU–ä–çWBr“°¢6öç7BVçFW&VBÒ–çWBçfÇVRçG&–Ò‚“°¢6öç7BW'$VÂÒFö7VÖVçBævWDVÆVÖVçD'”–B‚vvFU–äW'&÷"r“°¢–b‚VçFW&VB’²W'$VÂçFW‡D6öçFVçBÒtVçFW"–÷W"”âÂ÷"F$’FöåÂwB†fR”â"&VÆ÷râs²&WGW&ã²Ğ¢W'$VÂçFW‡D6öçFVçBÒt6†V6¶–æ~(
+bs°¢–çWBæF—6&ÆVBÒG'VS°¢òò–b66†R÷"F†RVÖ&VFFVB6æ6†÷BÇ&VG’vfRW2&VÂFFFò6†V6°¢òòv–ç7B†&ö÷DFF&VG’’ÂFöâwBÖ¶R6öÖVöæRv—BöâæWGv÷&²&÷Væ@¢òòG&—§W7BFò6†V6²”â(	BF†Bw2W†7FÇ’F†Rv—BF†Bv26W6–æp¢òòÆöv–ç2Fòf–Â÷WG&–v‡BVæFW"&VÂF÷W&æÖVçBÖF’ÆöBâF†RÆ—fRfWF6€¢òò—2Ç&VG’'Vææ–ær–âF†R&6¶w&÷VæB†¶–6¶VBöfbBvRÆöB’æBv–ÆÀ¢òòV–WFÇ’F¶R÷fW"ÖöÖVçG2ÆFW"–bç—F†–ærw27GVÆÇ’F–ffW&VçB†¢òò6÷'&V7FVB”âÂÆ7BÖÖ–çWFRÆ–æWW7v’âöæÇ’v†VâæV—F†W"66†Ræ÷ ¢òò6æ6†÷BW†—7G2–WB(	BF†—2†öæRw2vVçV–æRf—'7BÖWfW"ÆöBÂv—F‚æğ¢òò6æ6†÷B&¶VB–çFòF†Rf–ÆRV—F†W"(	BFöW2”â6†V6²†fRFòv—Bà¢–b‚&ö÷DFF&VG’’°¢G'’°¢v—BVç7W&U6†&VDFF‚“²òò—&–æw2æBÖF6‚”ç2Ö’7F–ÆÂ&RÆöF–æp¢Ò6F6‚†R’°¢–çWBæF—6&ÆVBÒfÇ6S°¢W'$VÂçFW‡D6öçFVçBÒt6÷VÆBæ÷B&V6‚F†RF÷W&æÖVçB6W'fW"(	B6†V6²–÷W"6öææV7F–öâæBG'’v–ââs°¢&WGW&ã°¢Ğ¢Ğ¢–çWBæF—6&ÆVBÒfÇ6S°¢òòÖF6‚w2÷vâ”â—26†V6¶VB&–v‡B†W&RÂ–ç7FçFÇ’Âv—F‚æòæWGv÷&²&÷Væ@¢òòG&—âç—F†–ærVÇ6RÖ’&RâFÖ–âw2W'6öæÂ”âÂv†–6‚F†R6W'fW"6†V6·2à¢6öç7Bf÷VæBÒf–æDÖF6„çVÔ'•–â†VçFW&VB“°¢–b‚f÷VæB’°¢–çWBæF—6&ÆVBÒG'VS°¢6öç7BbÒv—BfW&–g”FÖ–äöå6W'fW%ò†VçFW&VBÂw66÷&–ærvRr“°¢–çWBæF—6&ÆVBÒfÇ6S°¢–b‡bæö²’°¢òòâFÖ–â”âVæÆö6·2WfW'’ÖF6‚öâF†—2FWf–6R(	BF†W&Rw2æò6–ævÆP¢òòÖF6‚Fò&÷WFRFòÂ6ò§W7BG&÷–çFòÆ—fR66÷&–ærw2æ÷&ÖÂF’öÖF6€¢òòG&÷F÷vç2ÂWfW'—F†–ærÇ&VG’VæÆö6¶VBÂFVfVÇFVBFòFöF’w2F’‡6VP¢òòFVfVÇDvFTF•ò’à¢6WDFÖ–åVæÆö6¶VB‡G'VRÂbææÖR“°¢Fö7VÖVçBævWDVÆVÖVçD'”–B‚w64F’r’çfÇVRÒFVfVÇDvFTF•ò‚“°¢öå64F”÷$ÖF6„6†ævR‚“°¢†–FTVçG'”vFR‚“°¢&WGW&ã°¢Ğ¢W'$VÂçFW‡D6öçFVçBÒ‚÷FöòÖç’ö’çFW7B‡bæW'&÷"’ÇÂ÷&V6‚F†R6W'fW"ö’çFW7B‡bæW'&÷"’’òbæW'&÷"¢u”âæ÷B&V6övæ—¦VB(	B6†V6²v—F‚–÷W"f÷W'6öÖR÷"F†RFÖ–ââs°¢&WGW&ã°¢Ğ¢6öç7BÖF6„çVÒÒf÷VæBæÖF6„çVÓ°¢òò&VÖVÖ&W"F†R”âf÷"V6‚F’—B7GVÆÇ’v÷&·2öâÂF†VâÆæBöâFöF’w0¢òòF’„F’&Vf÷&RF’"w2FFRÂF’"g&öÒF†Vâöâ(	B6VRFVfVÇDvFTF•ò’À¢òò÷"öâF†RöæRF’F†—2”â—2fÆ–Bf÷"–bF†RÖF6‚†26W&FP¢òòF’òF’"”ç2à¢f÷VæBæF—2æf÷$V6‚‚†B’Óâ7F÷&U–â†ÖF6„çVÒÂVçFW&VBÂB’“°¢6öç7BÆæDF’Òf÷VæBæF—2æ–æ6ÇVFW2†FVfVÇDvFTF•ò‚’’òFVfVÇDvFTF•ò‚’¢f÷VæBæF—5³Ó°¢Fö7VÖVçBævWDVÆVÖVçD'”–B‚w64F’r’çfÇVRÒÆæDF“°¢÷VÆFTÖF6„G&÷F÷vâ‚“°¢Fö7VÖVçBævWDVÆVÖVçD'”–B‚w64ÖF6‚r’çfÇVRÒÖF6„çVÓ°¢v—Böå64ÖF6…6VÆV7FVB‚“°¢†–FTVçG'”vFR‚“°§Ğ¦Fö7VÖVçBævWDVÆVÖVçD'”–B‚vvFU–ä–çWBr’æFDWfVçDÆ—7FVæW"‚v¶W–F÷vârÂ†R’Óâ²–b†Ræ¶W’ÓÓÒtVçFW"r’7V&Ö—DvFU–â‚“²Ò“° ¢òòÓÓÓÓÓÓÓÓÓÓÓÓÓÓÓÓÓÓÓÓÓÒ$ôõBÓÓÓÓÓÓÓÓÓÓÓÓÓÓÓÓÓÓÓÓÓĞ¢òò–çB–ç7FçFÇ’g&öÒv†FWfW"6WGF–æw2÷&÷7FW"÷—&–æw2õ”ç2&RÇ&VG¢òòf–Æ&ÆRÂv†–ÆRF†R&VÂfWF6‚&VÆ÷r'Vç2–âF†R&6¶w&÷VæB(	Bfö–G2¢òò&Ææ²÷VçW6&ÆRF’ÔÖF6‚–6¶W"†æB”â6†V6²v—F‚æ÷F†–ærFò6†V6°¢òòv–ç7B’öâ6Æ÷r6öææV7F–öââGvò÷76–&ÆR6÷W&6W2Â6†V6¶VB–âF†—0¢òò÷&FW#¢F†—2FWf–6Rw2÷vâÆ7BÖ¶æ÷vâÖvööB66†R†g&öÒ&Wf–÷W0¢òò7V66W76gVÂÆöB(	BæV6W76&–Ç’F†RÖ÷7B&V6VçBöbF†RGvòÂ6–æ6R—Bw2öæÇ¢òòWfW"w&—GFVâ&–v‡BgFW"&VÂfWF6‚7V66VVG2’Â÷"Â–bF†—2FWf–6R†0¢òòæWfW"ÆöFVB7V66W76gVÆÇ’&Vf÷&RÂF†RTÔ$TDDTEõ4ä4„õB&¶VB–çFòF†—0¢òòf–ÆRâFVÆ–&W&FVÇ’W†6ÇVFW2ÖF6‚66÷&W2V—F†W"v“¢F†÷6RÇv—26öÖP¢òòg&öÒF†RÆ—fRfWF6‚–âöå64ÖF6…6VÆV7FVB&VÆ÷rÂæWfW"g&öÒ66†R÷6æ6†÷BÀ¢òò6–æ6R6†÷v–ær7FÆR66÷&Rv÷VÆB&R7F—fVÇ’v÷'6RF†â'&–Vbv—Bf÷ ¢òòF†R&VÂöæRà¦6öç7B66†VE6†&VBÒÆöD66†VE6†&VEò‚“°¦6öç7B&ö÷E6VVBÒ66†VE6†&VBÇÂ„TÔ$TDDTEõ4ä4„õBbbö&¦V7Bæ¶W—2„TÔ$TDDTEõ4ä4„õB’æÆVæwF‚òTÔ$TDDTEõ4ä4„õB¢çVÆÂ“°¢òòw&VBFVfVç6—fVÇ“¢F†—2'Vç27–æ6‡&öæ÷W6Ç’BF†RF÷öbF†RvRw2÷và¢òò67&—BÂ6òâW†6WF–öâ†W&R††æBÖVF—FVB÷"ÖÆf÷&ÖVB7FR–çFğ¢òòTÔ$TDDTEõ4ä4„õBÂ6’’v÷VÆB÷F†W'v—6R&÷'BWfW'’7FFVÖVçBgFW"—B–à¢òòF†—2f–ÆRÂ–æ6ÇVF–ær¶–6¶–æröfbF†R&VÂfWF6‚&VÆ÷r(	BF†RöæRF†–æp¢òòF†B6â7F–ÆÂ&V6÷fW"g&öÒ&B6æ6†÷Bà¦–b†&ö÷E6VVB’²G'’²Ç•6†&VE6æ6†÷Eò†&ö÷E6VVB“²Ò6F6‚†R’²6öç6öÆRæW'&÷"‚t6÷VÆBæ÷BÇ’&ö÷B6VVBrÂR“²ÒĞ ¢òòG'VRöæ6R6WGF–æw2÷&÷7FW"÷—&–æw2öÖF6…–ç2&VfÆV7B4ôÔR&VÂFF(	@¢òò66†R÷"F†RVÖ&VFFVB6æ6†÷BB&ö÷BÂ÷"†öæ6R—B&W6öÇfW2’F†RÆ—fP¢òòfWF6‚&VÆ÷râ7V&Ö—DvFU–âW6W2F†—2FòFV6–FRv†WF†W"”â6†V6²6â&P¢òòç7vW&VB–ÖÖVF–FVÇ’v–ç7Bv†FWfW"w2Ç&VG’ÆöFVBÂ–ç7FVBöbÖ¶–æp¢òò6öÖVöæRv—BöâæWGv÷&²&÷VæBG&—(	B6VRF†W&Rf÷"v‡’F†BÖGFW'2à¦ÆWB&ö÷DFF&VG’Ò&ö÷E6VVC° ¢òò7F'FVB–ÖÖVF–FVÇ’†æ÷B–ç6–FR&ö÷B‚’&VÆ÷r’6òF†RVçG'’vFRw2”à¢òòÆöö·W6âv—BF†—26ÖR&öÖ—6Rv—F†÷WBv—F–æröâÆöEfW'6–öä&FvR÷ ¢òòF†R–æ—F–ÂFVfVÇBÖÖF6‚&VæFW"ÂæV—F†W"öbv†–6‚—BæVVG2à¢òğ¢òò”vWBÇ&VG’&WG&–W2V6‚öbF†Rr6ÆÇ2ÆöE6†&VB‚’f—&W2öfbÂ6òF†—0¢òòöæÇ’GW&ç2WV×G’öâ&VÂ÷WFvR(	B'WB&öÖ—6RF†BÇ&VG¢òò&V¦V7FVB7F—2&V¦V7FVBf÷&WfW"ÂæB&÷F‚&ö÷B‚’æBF†RVçG'’vFP¢òò‡7V&Ö—DvFU–â&VÆ÷r’æVVBFòv—BF†—2Ö÷&RF†âöæ6R÷fW"F†RvRw0¢òòÆ–fRâVç7W&U6†&VDFF‚’—2v†BF†W’7GVÆÇ’v—C¢—B&R×'Vç2F†P¢òòv†öÆR&F6‚öæRÖ÷&RF–ÖRöâf—'7Bf–ÇW&R††öæRF†B'&–VfÇ’Æ÷7@¢òò6–væÂBF†RW†7Bw&öærÖöÖVçB6†÷VÆFâwBæVVBÖçVÂvR&VÆöB’À¢òòæBöæÇ’F†VâÆVfW2F†R&V¦V7F–öâf÷"—G26ÆÆW"Fò6†÷rö†æFÆRà¦ÆWB6†&VDFF&öÖ—6RÒÆöE6†&VB‚“°§6†&VDFF&öÖ—6RçF†Vâ‚‚’Óâ²&ö÷DFF&VG’ÒG'VS²ÒÂ‚’Óâ·Ò“°¦7–æ2gVæ7F–öâVç7W&U6†&VDFF‚’°¢G'’°¢v—B6†&VDFF&öÖ—6S°¢Ò6F6‚†R’°¢6†&VDFF&öÖ—6RÒÆöE6†&VB‚“°¢v—B6†&VDFF&öÖ—6S°¢Ğ¢&ö÷DFF&VG’ÒG'VS°§Ğ¢†7–æ2gVæ7F–öâ&ö÷B‚’°¢ÆöEfW'6–öä&FvR‚“°¢Fö7VÖVçBævWDVÆVÖVçD'”–B‚wFW7D&ææW"r’æ†–FFVâÒTåbÓÒwFW7Bs°¢–b†æWrU$Å6V&6…&×2†Æö6F–öâç6V&6‚’ævWB‚vF—7Æ’r’ÓÓÒsr’°¢òò6ÇV&†÷W6R×67&VVâÖöFS¢6¶—F†RVçG'’vFRÂ6†÷röæÇ’F†R66÷&V&ö&BÀ¢òòÆ&vW"Â&Vg&W6†–ær—G6VÆbWfW'’36V6öæG2à¢Fö7VÖVçBæ&öG’æ6Æ74Æ—7BæFB‚vF—7Æ’ÖÖöFRr“°¢†–FTVçG'”vFR‚“°¢Fö7VÖVçBçVW'•6VÆV7F÷"‚rçF"Ö'Få¶FF×F#Ò'66÷&V&ö&B%Òr’æ6Æ–6²‚“°¢Fö7VÖVçBævWDVÆVÖVçD'”–B‚w6$WFòr’æ6†V6¶VBÒG'VS°¢öå6$WFô6†ævR‚“°¢Ğ¢–b†&ö÷E6VVB’÷VÆFTÖF6„G&÷F÷vâ‚“²òò–ç7FçB–çBöbF†RF’ôÖF6‚–6¶W"g&öÒ66†R÷"F†RVÖ&VFFVB6æ6†÷@¢G'’°¢v—BVç7W&U6†&VDFF‚“°¢Ò6F6‚†R’°¢òò&VÂ÷WFvS¢ÆVfRv†FWfW"v2–çFVBg&öÒ66†R÷6æ6†÷B†–bç’¢òòöâ67&VVâ&F†W"F†âF‡&÷v–ærv’W6&ÆRÖ–b×7FÆRvRâ–bF†W&P¢òòv2æV—F†W"††öæRw2f—'7BÖWfW"ÆöBv—F‚æò6æ6†÷B&¶VB–à¢òòV—F†W"’ÂF†RF’ôÖF6‚–6¶W"§W7B7F—2V×G’(	B7V&Ö—DvFU–âw2÷và¢òò6F6‚&VÆ÷r—2v†BFVÆÇ2F†RW'6öâv†Bw2w&öærv†VâF†W’G'’Fğ¢òò6öçF–çVRà¢6öç6öÆRæW'&÷"‚t6÷VÆBæ÷BÆöBF÷W&æÖVçBFFrÂR“°¢&WGW&ã°¢Ğ¢÷VÆFTÖF6„G&÷F÷vâ‚“²òò&R×'Vâv–ç7BF†R&VÂFF(	BÇv—2v–ç2÷fW"v†FWfW"v2–çFVBf—'7@¢v—Böå64ÖF6…6VÆV7FVB‚“°§Ò’‚“°£Â÷67&—Cà£Âö&öG“à£Âö‡FÖÃà 
