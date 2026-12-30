@@ -21,6 +21,8 @@
   html.mirror header { background: #ffd500; color: #222; }
   html.mirror header .who button { color: #222; }
   html.mirror header .text-size-btn { border-color: rgba(0,0,0,.5); }
+  .golive { background: #fbf3e0; border: 2px solid #c9a227; border-radius: 8px; color: #222; font-weight: 700; text-align: center; padding: 10px 14px; margin: 12px auto 0; max-width: 896px; }
+  .admin-badge { display: inline-block; background: #b3261e; color: #fff; font-weight: 700; border-radius: 12px; padding: 1px 9px; margin-right: 8px; }
   header h1 { margin: 0; font-size: 1.25rem; }
   header .sub { font-size: 0.82rem; opacity: 0.85; }
   .who { text-align: right; font-size: 0.85rem; }
@@ -426,6 +428,7 @@ table.swap-tbl tr.swap-picked td:first-child b { color:var(--green, #2d5a3d); }
 <!-- SIGN-IN -->
 <div id="gateWrap" hidden>
   <header><div><h1>Legends SignUp NOW</h1><div class="sub">Sign-ups &amp; Tee Time Duty</div></div><div class="who"><button type="button" class="text-size-btn" data-text-size onclick="toggleBigText()">A+ Larger text</button></div></header>
+  <div class="golive" data-golive hidden></div>
   <div class="gate" id="gate"></div>
 </div>
 
@@ -437,7 +440,7 @@ table.swap-tbl tr.swap-picked td:first-child b { color:var(--green, #2d5a3d); }
       <div class="sub">Sign-ups &amp; Tee Time Duty</div>
     </div>
     <div class="who">
-      <div><span id="whoName"></span><button type="button" id="myInfoBtn" onclick="openMyInfo()">My info</button><button type="button" id="changePinBtn" onclick="changeMyPin()">Change PIN</button><button type="button" onclick="signOut()">Sign out</button><button type="button" class="text-size-btn" id="textSizeBtn" onclick="toggleBigText()">A+ Larger text</button></div>
+      <div><span id="adminBadge" class="admin-badge" title="You are signed in as Admin" hidden>🔑 Admin</span><span id="whoName"></span><button type="button" id="myInfoBtn" onclick="openMyInfo()">My info</button><button type="button" id="changePinBtn" onclick="changeMyPin()">Change PIN</button><button type="button" onclick="signOut()">Sign out</button><button type="button" class="text-size-btn" id="textSizeBtn" onclick="toggleBigText()">A+ Larger text</button></div>
       <div class="ver" id="verBadge"></div>
     </div>
   </header>
@@ -452,6 +455,7 @@ table.swap-tbl tr.swap-picked td:first-child b { color:var(--green, #2d5a3d); }
     <button data-tab="tournament">Tournaments</button>
     <button data-tab="admin">Admin</button>
   </nav>
+  <div class="golive no-print" data-golive hidden></div>
   <main>
     <section id="tab-snapshot" class="tab-panel">
       <div id="snapshotBody"><div class="card hint">Loading…</div></div>
@@ -614,8 +618,23 @@ const envParam = new URLSearchParams(location.search).get('env');
 const ENV = (envParam === 'test' || envParam === 'live') ? envParam : (location.href.toLowerCase().includes('test') ? 'test' : 'live');
 const CFG = CONFIG[ENV];
 if (SITE.backends === 'standby') document.documentElement.classList.add('mirror'); // yellow header
+// Go-live banner (Tom 2026-12-30). Admins change the date on Admin › Info › Sign-up rules;
+// blank means no banner. It takes itself down on that date.
+let goLiveDate = '2027-02-01'; // used until the server answers
+function showGoLiveBanner(date) {
+  if (date !== undefined) goLiveDate = date;
+  const d = goLiveDate ? new Date(goLiveDate + 'T00:00:00') : null;
+  const on = !!d && Date.now() < d.getTime();
+  const when = on ? d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : '';
+  document.querySelectorAll('[data-golive]').forEach((el) => {
+    el.hidden = !on;
+    el.textContent = `SUN GOES LIVE ${when}. Please continue to use SUG until then and try to mirror your sign-ups here as well.`;
+  });
+}
+showGoLiveBanner();
+apiGet('goLive').then((res) => { if (res.success) showGoLiveBanner(res.data.date); }).catch(() => {});
 // Bumped by hand every time this file changes.
-const APP_VERSION = '2026-12-29a';
+const APP_VERSION = '2026-12-30b';
 
 const SESSION_KEY = 'legends_member_' + ENV;   // { token, member } — remembered on this device
 const ADMIN_KEY = 'legends_appadmin_' + ENV;   // { name, pin } — this browser tab only
@@ -793,8 +812,11 @@ function saveSession(s) {
   session = s;
   try { if (s) localStorage.setItem(SESSION_KEY, JSON.stringify(s)); else localStorage.removeItem(SESSION_KEY); } catch (e) {}
 }
+// The 🔑 Admin badge in the header shows while signed in as an admin (Tom 2026-12-30).
+function showAdminBadge() { const el = document.getElementById('adminBadge'); if (el) el.hidden = !adminSession; }
 function saveAdminSession(a) {
   adminSession = a;
+  showAdminBadge();
   try { if (a) sessionStorage.setItem(ADMIN_KEY, JSON.stringify(a)); else sessionStorage.removeItem(ADMIN_KEY); } catch (e) {}
 }
 
@@ -1012,10 +1034,16 @@ async function openMyInfo(askGroup) {
       ${emergencyBoxesHtml(c.EmergencyContact)}
       <label style="margin-top:8px;display:block;">Preferred tees</label><select id="miTee" style="width:auto;"><option value="">Not chosen${c.UsualTee ? ` (you usually play ${escapeHtml(c.UsualTee)})` : ''}</option>${HCP_TEES.map((t) => `<option ${t.tee === c.PreferredTee ? 'selected' : ''}>${t.tee}</option>`).join('')}</select>
       <div class="hint">New sign-ups start on these tees (you can still pick others for a day), and the Handicaps tab uses them for your course handicap.</div>
+      <div id="miRideBox"><label style="margin-top:8px;display:block;">Walking or riding</label><select id="miRide" style="width:auto;"><option value="">Not chosen</option><option value="walking" ${c.PreferredRide === 'walking' ? 'selected' : ''}>Walking</option><option value="riding" ${c.PreferredRide === 'riding' ? 'selected' : ''}>Riding</option></select>
+      <div class="hint">For the Fun Group: new sign-ups start on this (you can still change it for a day).</div></div>
       <div class="row" style="margin-top:12px;"><button class="primary" id="miSave">Save</button><button class="link" id="miCancel">Cancel</button></div>
       <div id="miStatus" class="status"></div>
     </div>`;
   document.getElementById('miCancel').onclick = () => { box.hidden = true; };
+  // Walking or riding shows for Fun Group members (Fun or Both).
+  const showRide = () => { const g = (document.querySelector('input[name="miGroup"]:checked') || {}).value; document.getElementById('miRideBox').hidden = g !== 'fun' && g !== 'both'; };
+  document.querySelectorAll('input[name="miGroup"]').forEach((x) => x.onchange = showRide);
+  showRide();
   const ec2 = document.getElementById('miEc2Add');
   if (ec2) ec2.onclick = () => { document.getElementById('miEc2').hidden = false; ec2.hidden = true; document.getElementById('miEc2Name').focus(); };
   box.onclick = (e) => { if (e.target === box) box.hidden = true; };
@@ -1029,7 +1057,7 @@ async function openMyInfo(askGroup) {
     const ecVal = ec.text;
     const btn = document.getElementById('miSave'); btn.disabled = true;
     try {
-      const res = await apiPost('memberSaveContact', { email, homePhone: document.getElementById('miHome').value.trim(), mobilePhone: document.getElementById('miMobile').value.trim(), emergencyContact: ecVal, preferredTee: document.getElementById('miTee').value, playGroup: grp,
+      const res = await apiPost('memberSaveContact', { email, homePhone: document.getElementById('miHome').value.trim(), mobilePhone: document.getElementById('miMobile').value.trim(), emergencyContact: ecVal, preferredTee: document.getElementById('miTee').value, preferredRide: document.getElementById('miRide').value, playGroup: grp,
         address: JSON.stringify({ Address: document.getElementById('miAddress').value.trim(), City: document.getElementById('miCity').value.trim(), State: document.getElementById('miState').value.trim().toUpperCase(), Zip: document.getElementById('miZip').value.trim() }) });
       if (!res.success) { if (!handleSignedOut(res.error)) showStatus('miStatus', false, cleanError(res.error)); return; }
       saveSession({ token: session.token, member: res.data.member });
@@ -1037,7 +1065,7 @@ async function openMyInfo(askGroup) {
       toast('Your info is saved.');
       membersLoaded = false; // admin list refreshes next time it's opened
       hcpData = null; hcpAdmin = null;
-      const meRow = rosterById(session.member.PlayerID); if (meRow) { meRow.PreferredTee = res.data.PreferredTee || ''; meRow.PlayGroup = res.data.PlayGroup || ''; }
+      const meRow = rosterById(session.member.PlayerID); if (meRow) { meRow.PreferredTee = res.data.PreferredTee || ''; meRow.PreferredRide = res.data.PreferredRide || ''; meRow.PlayGroup = res.data.PlayGroup || ''; }
       rosterData = null; // Membership › Roster shows the new details
       if (currentTab !== 'admin') renderCurrent();
     } catch (e) { showStatus('miStatus', false, 'Could not reach the server — try again.'); }
@@ -1078,6 +1106,7 @@ function showApp(tab, preloaded) {
   document.getElementById('app').hidden = false;
   const who = session ? displayName(session.member.Name) + (adminSession ? (amViewOnly() ? ' · admin (view only)' : ' · admin') : '') : (adminSession ? adminSession.name + (amViewOnly() ? ' (view-only admin)' : ' (admin)') : '');
   document.getElementById('whoName').textContent = 'Signed in as ' + who;
+  showAdminBadge();
   document.getElementById('changePinBtn').hidden = !session;
   document.getElementById('myInfoBtn').hidden = !session;
   document.getElementById('lnkLive').href = 'live.html' + location.search;
@@ -1694,6 +1723,7 @@ function boardCacheGet() {
 }
 function boardCacheClear() { try { localStorage.removeItem(BOARD_CACHE_KEY); } catch (e) {} }
 function adoptBoard(b, cachedAt) {
+  if (b && b.settings && b.settings.GoLiveDate !== undefined) showGoLiveBanner(b.settings.GoLiveDate);
   board = b;
   clockSkew = cachedAt ? 0 : b.now - Date.now(); // a kept copy's server time is old: trust this device's clock until fresh data arrives
   if (!cachedAt) boardCacheSave(b);
@@ -1998,6 +2028,10 @@ function prefTee(r, tees, last) {
   if (last && tees.indexOf(last) !== -1) return last;
   return r && tees.indexOf(r.Tee) !== -1 ? r.Tee : tees[0];
 }
+// Walking or riding chosen under My info ('walking' | 'riding' | '').
+function myPrefRide() { const r = session ? rosterById(myId()) : null; return (r && r.PreferredRide) || ''; }
+// My info's tees, if they're one of the choices offered ('' if not).
+function myPrefTee(tees) { const r = session ? rosterById(myId()) : null; return r && tees.indexOf(r.PreferredTee) !== -1 ? r.PreferredTee : ''; }
 // The tees (preferred, else last used) / holes / riding a member used last time in that group, so a new sign-up starts there.
 function myFunDefaults(group) {
   const me = myId(), g = group || 'fun';
@@ -2028,7 +2062,8 @@ function funPick(key, group, cur) {
     const df = myFunDefaults(group);
     const hadLast = !cur && (board.signups || []).some((x) => x.Group === group && String(x.PlayerID) === myId() && x.Tee);
     const lastTxt = hadLast ? (isFun ? `Last time: ${df.tee} · ${FUN_HOLES[df.holes] || '18'} · ${df.riding ? 'Riding' : 'Walking'}` : `Last time: ${df.tee}`) : '';
-    const vTee = cur ? cur.Tee || '' : '', vHoles = cur ? cur.Holes || '18' : '', vRide = cur ? (cur.Riding === 'TRUE' ? 'riding' : 'walking') : '';
+    // A new sign-up starts on My info's tees and walking/riding (Tom 2026-12-30).
+    const vTee = cur ? cur.Tee || '' : myPrefTee(tees), vHoles = cur ? cur.Holes || '18' : '', vRide = cur ? (cur.Riding === 'TRUE' ? 'riding' : 'walking') : myPrefRide();
     const sel = (v, x) => (v === x ? 'selected' : '');
     box.hidden = false;
     box.innerHTML = `<div class="card" style="max-width:420px;width:100%;">
@@ -2429,14 +2464,15 @@ function tournPick(t) {
     box.innerHTML = `<div class="card" style="max-width:420px;width:100%;">
         <h2 style="margin-top:0;">${escapeHtml(t.title)} · ${escapeHtml(dateShort(t.DateKey))}</h2>
         <p class="hint">${escapeHtml(tournWhoText(t))} · 18 holes · ${escapeHtml(tournTimes(t))}. Choose your tees and walking or riding, then click <b>Sign up</b>.</p>
-        <label style="display:block;">Tees (${escapeHtml(tees.join(' or '))})</label><select id="tpTee"><option value="">Choose tees…</option>${tees.map((x) => `<option>${escapeHtml(x)}</option>`).join('')}</select>
-        <label style="display:block;margin-top:8px;">Walking or riding</label><select id="tpRide"><option value="">Choose…</option><option value="walking">Walking</option><option value="riding">Riding</option></select>
+        <label style="display:block;">Tees (${escapeHtml(tees.join(' or '))})</label><select id="tpTee"><option value="">Choose tees…</option>${tees.map((x) => `<option ${x === myPrefTee(tees) ? 'selected' : ''}>${escapeHtml(x)}</option>`).join('')}</select>
+        <label style="display:block;margin-top:8px;">Walking or riding</label><select id="tpRide"><option value="">Choose…</option><option value="walking" ${myPrefRide() === 'walking' ? 'selected' : ''}>Walking</option><option value="riding" ${myPrefRide() === 'riding' ? 'selected' : ''}>Riding</option></select>
         <label style="display:block;margin-top:8px;">Comment <span class="hint">(optional)</span></label><input type="text" id="tpNote" maxlength="120" placeholder="e.g. 1st tee time please">
         <div class="row" style="margin-top:12px;"><button class="primary" id="tpGo" disabled>Sign up</button><button class="link" id="tpCancel">Cancel</button></div>
       </div>`;
     const tee = document.getElementById('tpTee'), ride = document.getElementById('tpRide'), go = document.getElementById('tpGo');
     const check = () => { go.disabled = !(tee.value && ride.value); };
     [tee, ride].forEach((x) => x.onchange = check);
+    check(); // already filled in from My info
     const done = (v) => { box.hidden = true; box.innerHTML = ''; resolve(v); };
     document.getElementById('tpCancel').onclick = () => done(null);
     box.onclick = (e) => { if (e.target === box) done(null); };
@@ -2722,9 +2758,9 @@ function joinFormHtml(d, group) {
   const me = session ? rosterById(session.member.PlayerID) : null;
   // A new Fun sign-up starts with nothing chosen (Tom 2026-11-20); Nassau keeps the preferred tee.
   const blankFun = isFun && !editing;
-  const tee = editing ? editing.Tee : blankFun ? '' : prefTee(me, tees);
+  const tee = editing ? editing.Tee : blankFun ? myPrefTee(tees) : prefTee(me, tees);
   const holes = editing ? (editing.Holes || '18') : blankFun ? '' : (openForm.holes || '18');
-  const ride = editing ? (editing.Riding === 'TRUE' ? 'riding' : 'walking') : '';
+  const ride = editing ? (editing.Riding === 'TRUE' ? 'riding' : 'walking') : myPrefRide();
   const note = editing ? editing.Note : '';
   const funFields = isFun ? `
       <div class="row"><label>Tees</label><select id="jfTee">${tee ? '' : '<option value="" selected>Choose tees…</option>'}${tees.map((t) => `<option ${t === tee ? 'selected' : ''}>${escapeHtml(t)}</option>`).join('')}</select>
@@ -6580,6 +6616,9 @@ function renderRulesAdmin(el) {
         ${f('AdminEmail', 'Admin email (late drop-out alerts)', 'email')}${f('TeeOptions', 'Tee choices (comma separated)')}
       </div>
       <p class="hint" style="margin-top:8px;"><b>Tee time pattern:</b> the club books six ${escapeHtml(board.settings.TeeIntervalMin)}-minute steps and then a 12-minute step, so every hour starts fresh: 10:00, 10:08, 10:16, 10:24, 10:32, 10:40, 10:48, then 11:00. The app always follows this. The club's first tee time sets the duty arrival (2 hours before) and call-in (30 minutes before) times; the Legends' own first tee time is entered day by day on <b>First Tee Time</b>.</p>
+      <h3>Go-live banner</h3>
+      <div><label>SUN goes live on</label><input type="date" data-st="GoLiveDate" value="${escapeHtml(s.GoLiveDate)}"></div>
+      <p class="hint">The banner shows this date and comes down on that day. Clear the date to remove the banner now.</p>
       <h3>Tee Time Duty instructions</h3>
       <p class="hint"><code>{arrive}</code> becomes 2 hours before the club's first tee time, <code>{latest}</code> 90 minutes before (the latest to arrive), and <code>{call}</code> 30 minutes before.</p>
       <label class="hint">In person</label><textarea data-st="DutyInPersonText" rows="3">${escapeHtml(s.DutyInPersonText)}</textarea>
