@@ -17,6 +17,10 @@
   .who .text-size-btn { background:none; text-decoration:none; border:1px solid rgba(255,255,255,.6); border-radius:12px; color:#fff; cursor:pointer; font-size:0.82rem; padding:1px 9px; margin-left:8px; }
   #testBanner { background: #b8860b; color: #fff; text-align: center; font-weight: 700; padding: 5px 10px; font-size: 0.8rem; letter-spacing: 0.5px; }
   header { background: var(--green); color: #fff; padding: 14px 18px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+  /* Mirror (standby) SUN only: yellow header with dark text, so it can't be mistaken for TEST or LIVE. */
+  html.mirror header { background: #ffd500; color: #222; }
+  html.mirror header .who button { color: #222; }
+  html.mirror header .text-size-btn { border-color: rgba(0,0,0,.5); }
   header h1 { margin: 0; font-size: 1.25rem; }
   header .sub { font-size: 0.82rem; opacity: 0.85; }
   .who { text-align: right; font-size: 0.85rem; }
@@ -609,8 +613,9 @@ function backendTag() { return CFG !== BACKENDS.heritage[ENV] ? ' ' + String(SIT
 const envParam = new URLSearchParams(location.search).get('env');
 const ENV = (envParam === 'test' || envParam === 'live') ? envParam : (location.href.toLowerCase().includes('test') ? 'test' : 'live');
 const CFG = CONFIG[ENV];
+if (SITE.backends === 'standby') document.documentElement.classList.add('mirror'); // yellow header
 // Bumped by hand every time this file changes.
-const APP_VERSION = '2026-12-13a';
+const APP_VERSION = '2026-12-29a';
 
 const SESSION_KEY = 'legends_member_' + ENV;   // { token, member } — remembered on this device
 const ADMIN_KEY = 'legends_appadmin_' + ENV;   // { name, pin } — this browser tab only
