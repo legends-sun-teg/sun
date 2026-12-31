@@ -21,7 +21,7 @@
   html.mirror header { background: #ffd500; color: #222; }
   html.mirror header .who button { color: #222; }
   html.mirror header .text-size-btn { border-color: rgba(0,0,0,.5); }
-  .golive { background: #fbf3e0; border: 2px solid #c9a227; border-radius: 8px; color: #222; font-weight: 700; text-align: center; padding: 10px 14px; margin: 12px auto 0; max-width: 896px; }
+  .golive { white-space: pre-line; background: #fbf3e0; border: 2px solid #c9a227; border-radius: 8px; color: #222; font-weight: 700; text-align: center; padding: 10px 14px; margin: 12px auto 0; max-width: 896px; }
   .admin-badge { display: inline-block; background: #b3261e; color: #fff; font-weight: 700; border-radius: 12px; padding: 1px 9px; margin-right: 8px; }
   header h1 { margin: 0; font-size: 1.25rem; }
   header .sub { font-size: 0.82rem; opacity: 0.85; }
@@ -628,13 +628,14 @@ function showGoLiveBanner(date) {
   const when = on ? d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : '';
   document.querySelectorAll('[data-golive]').forEach((el) => {
     el.hidden = !on;
-    el.textContent = `SUN GOES LIVE ${when}. Please continue to use SUG until then and try to mirror your sign-ups here as well.`;
+    // One sentence per line, date in capitals (Tom 2026-12-30).
+    el.textContent = `SUN GOES LIVE ${when.toUpperCase()}.\nPlease continue to use SUG until then and try to mirror your sign-ups here as well.`;
   });
 }
 showGoLiveBanner();
 apiGet('goLive').then((res) => { if (res.success) showGoLiveBanner(res.data.date); }).catch(() => {});
 // Bumped by hand every time this file changes.
-const APP_VERSION = '2026-12-30b';
+const APP_VERSION = '2026-12-30c';
 
 const SESSION_KEY = 'legends_member_' + ENV;   // { token, member } — remembered on this device
 const ADMIN_KEY = 'legends_appadmin_' + ENV;   // { name, pin } — this browser tab only
